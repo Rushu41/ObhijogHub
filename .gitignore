@@ -1,0 +1,17 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.tmp/
+*.pyc
+*.db
+node_modules/
+dist/
+*.tsbuildinfo
+storage/
+*.log
+*.pem
+*.key
+*.pdf
+!docs/*.pdf

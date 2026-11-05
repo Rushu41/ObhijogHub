@@ -1,0 +1,304 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+from sqlalchemy import case as sql_case
+from sqlalchemy import func, select
+
+from app.api.deps import DB, require_role
+from app.models import (
+    AbuseCategory,
+    AbusePrediction,
+    Case,
+    CaseMessage,
+    CaseNote,
+    Evidence,
+    ReviewDecision,
+    StaffUser,
+)
+from app.services.analysis import analyze_case
+from app.services.drafts import generate_draft
+from app.services.evidence import read_staff_derivative
+from app.services.workflow import add_note, review_case, send_message
+
+router = APIRouter(prefix="/review", tags=["review"])
+Reviewer = Annotated[StaffUser, Depends(require_role("reviewer", "administrator"))]
+
+
+class DecisionIn(BaseModel):
+    category_slug: str | None = None
+    severity: str
+    reason: str = Field(min_length=5, max_length=500)
+
+
+class TextIn(BaseModel):
+    body: str = Field(min_length=1, max_length=3000)
+
+
+def get_case(db, case_id: str) -> Case:
+    row = db.get(Case, case_id)
+    if not row:
+        raise HTTPException(404, "Case not found")
+    return row
+
+
+@router.get("/queue")
+def queue(
+    db: DB,
+    user: Reviewer,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    severity_rank = sql_case(
+        (Case.severity == "Critical", 0),
+        (Case.severity == "High", 1),
+        (Case.severity == "Medium", 2),
+        else_=3,
+    )
+    query = select(Case).where(Case.status.in_(["Submitted", "Reviewed"]))
+    rows = db.scalars(
+        query.order_by(severity_rank, Case.created_at).limit(limit).offset(offset)
+    ).all()
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
+    return {
+        "total": total,
+        "items": [
+            {
+                "id": row.id,
+                "complaint_id": row.complaint_id,
+                "title": row.title,
+                "severity": row.severity,
+                "status": row.status,
+                "created_at": row.created_at,
+            }
+            for row in rows
+        ],
+    }
+
+
+@router.get("/cases/{case_id}")
+def detail(case_id: str, db: DB, user: Reviewer):
+    row = get_case(db, case_id)
+    decisions = db.scalars(
+        select(ReviewDecision)
+        .where(ReviewDecision.case_id == row.id)
+        .order_by(ReviewDecision.created_at)
+    ).all()
+    return {
+        "id": row.id,
+        "complaint_id": row.complaint_id,
+        "title": row.title,
+        "description": row.description,
+        "severity": row.severity,
+        "status": row.status,
+        "targeted_person": row.targeted_person,
+        "safety_signals": row.safety_signals,
+        "privacy_level": row.privacy_level,
+        "decisions": [
+            {
+                "severity": item.severity,
+                "reason": item.reason,
+                "category_id": item.category_id,
+                "at": item.created_at,
+            }
+            for item in decisions
+        ],
+    }
+
+
+@router.post("/cases/{case_id}/decision")
+def decision(case_id: str, payload: DecisionIn, db: DB, user: Reviewer):
+    row = get_case(db, case_id)
+    try:
+        item = review_case(db, row, user, payload.severity, payload.category_slug, payload.reason)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {"decision_id": item.id, "status": row.status, "severity": row.severity}
+
+
+@router.post("/cases/{case_id}/notes", status_code=201)
+def note(case_id: str, payload: TextIn, db: DB, user: Reviewer):
+    row = get_case(db, case_id)
+    item = add_note(db, row, user, payload.body)
+    return {"id": item.id, "created_at": item.created_at}
+
+
+@router.get("/cases/{case_id}/notes")
+def notes(
+    case_id: str,
+    db: DB,
+    user: Reviewer,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    row = get_case(db, case_id)
+    items = db.scalars(
+        select(CaseNote)
+        .where(CaseNote.case_id == row.id)
+        .order_by(CaseNote.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return {"items": [{"id": item.id, "body": item.body, "at": item.created_at} for item in items]}
+
+
+@router.post("/cases/{case_id}/messages", status_code=201)
+def staff_message(case_id: str, payload: TextIn, db: DB, user: Reviewer):
+    row = get_case(db, case_id)
+    item = send_message(db, row, user.role, user.id, payload.body)
+    return {"id": item.id, "at": item.created_at}
+
+
+@router.get("/cases/{case_id}/messages")
+def staff_messages(
+    case_id: str,
+    db: DB,
+    user: Reviewer,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    row = get_case(db, case_id)
+    items = db.scalars(
+        select(CaseMessage)
+        .where(CaseMessage.case_id == row.id)
+        .order_by(CaseMessage.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return {
+        "items": [
+            {
+                "id": item.id,
+                "sender_role": item.sender_role,
+                "body": item.body,
+                "at": item.created_at,
+            }
+            for item in items
+        ]
+    }
+
+
+@router.get("/categories")
+def categories(db: DB, user: Reviewer):
+    items = db.scalars(
+        select(AbuseCategory).where(AbuseCategory.active.is_(True)).order_by(AbuseCategory.slug)
+    ).all()
+    return {
+        "items": [
+            {"slug": item.slug, "name_en": item.name_en, "name_bn": item.name_bn} for item in items
+        ]
+    }
+
+
+@router.post("/cases/{case_id}/draft")
+def draft(case_id: str, db: DB, user: Reviewer):
+    row = get_case(db, case_id)
+    try:
+        item = generate_draft(db, row, user)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {"version": item.version, "status": row.status}
+
+
+@router.post("/cases/{case_id}/analyze")
+def analyze(case_id: str, db: DB, user: Reviewer):
+    row = get_case(db, case_id)
+    try:
+        predictions = analyze_case(db, row, user)
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc))
+    return {
+        "items": [
+            {
+                "id": item.id,
+                "label": item.label,
+                "confidence": item.confidence,
+                "provider": item.provider,
+                "model_version": item.model_version,
+                "review_state": item.review_state,
+            }
+            for item in predictions
+        ],
+        "warning": "Development heuristics only; human review required",
+    }
+
+
+@router.get("/cases/{case_id}/predictions")
+def predictions(
+    case_id: str,
+    db: DB,
+    user: Reviewer,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    row = get_case(db, case_id)
+    items = db.scalars(
+        select(AbusePrediction)
+        .where(AbusePrediction.case_id == row.id)
+        .order_by(AbusePrediction.analyzed_at.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return {
+        "items": [
+            {
+                "id": item.id,
+                "label": item.label,
+                "confidence": item.confidence,
+                "provider": item.provider,
+                "model_version": item.model_version,
+                "analyzed_at": item.analyzed_at,
+                "evidence_reference": item.evidence_reference,
+                "review_state": item.review_state,
+            }
+            for item in items
+        ]
+    }
+
+
+@router.get("/cases/{case_id}/evidence")
+def evidence_list(
+    case_id: str,
+    db: DB,
+    user: Reviewer,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    row = get_case(db, case_id)
+    items = db.scalars(
+        select(Evidence)
+        .where(Evidence.case_id == row.id)
+        .order_by(Evidence.local_sealed_at)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return {
+        "items": [
+            {
+                "id": item.id,
+                "filename": item.original_filename,
+                "sha256": item.sha256,
+                "derivative_available": bool(item.derivative_storage_key),
+                "integrity_failed": item.integrity_failed,
+            }
+            for item in items
+        ]
+    }
+
+
+@router.post("/cases/{case_id}/evidence/{evidence_id}/reveal")
+def reveal(case_id: str, evidence_id: str, db: DB, user: Reviewer):
+    row = get_case(db, case_id)
+    item = db.get(Evidence, evidence_id)
+    if not item or item.case_id != row.id:
+        raise HTTPException(404, "Evidence not found")
+    try:
+        derivative = read_staff_derivative(db, item, user.id)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+    return Response(
+        derivative,
+        media_type="image/png",
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )

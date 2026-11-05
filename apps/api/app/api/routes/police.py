@@ -1,0 +1,168 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+from sqlalchemy import case as sql_case
+from sqlalchemy import select
+
+from app.api.deps import DB, require_role
+from app.core.config import settings
+from app.core.security import utcnow
+from app.models import Case, Evidence, StaffUnit, StaffUser
+from app.services.consent import disclose
+from app.services.evidence import read_staff_derivative
+from app.services.workflow import add_event
+
+router = APIRouter(prefix="/police", tags=["police pilot"])
+Officer = Annotated[StaffUser, Depends(require_role("officer", "supervisor"))]
+
+
+def pilot_unit(user: StaffUser, db) -> StaffUnit:
+    if not settings().police_pilot_enabled or not user.unit_id:
+        raise HTTPException(503, "Police pilot is disabled")
+    unit = db.get(StaffUnit, user.unit_id)
+    if not unit or not unit.pilot_enabled:
+        raise HTTPException(503, "Police pilot unit is not configured")
+    return unit
+
+
+@router.get("/queue")
+def queue(
+    db: DB,
+    user: Officer,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    unit = pilot_unit(user, db)
+    severity_rank = sql_case(
+        (Case.severity == "Critical", 0),
+        (Case.severity == "High", 1),
+        (Case.severity == "Medium", 2),
+        else_=3,
+    )
+    rows = db.scalars(
+        select(Case)
+        .where(Case.routed_unit_id == unit.id, Case.status != "Closed")
+        .order_by(severity_rank, Case.created_at)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return {
+        "items": [
+            {
+                "id": row.id,
+                "complaint_id": row.complaint_id,
+                "severity": row.severity,
+                "status": row.status,
+            }
+            for row in rows
+        ]
+    }
+
+
+@router.post("/cases/{case_id}/claim")
+def claim(case_id: str, db: DB, user: Officer):
+    unit = pilot_unit(user, db)
+    row = db.get(Case, case_id)
+    if (
+        not row
+        or row.routed_unit_id != unit.id
+        or row.status != "Sent to unit"
+        or row.assigned_staff_id
+    ):
+        raise HTTPException(400, "Case cannot be claimed")
+    row.assigned_staff_id = user.id
+    add_event(db, row, "Claimed", user.role, user.id, "Case claimed by partner pilot officer")
+    db.commit()
+    return {"status": row.status}
+
+
+class ActionIn(BaseModel):
+    status: str
+    reason: str = Field(min_length=5, max_length=500)
+
+
+@router.post("/cases/{case_id}/action")
+def action(case_id: str, payload: ActionIn, db: DB, user: Officer):
+    pilot_unit(user, db)
+    row = db.get(Case, case_id)
+    if not row or row.assigned_staff_id != user.id:
+        raise HTTPException(403, "Officer is not assigned")
+    allowed = {
+        "Claimed": "Investigation started",
+        "Investigation started": "Platform request sent",
+        "Platform request sent": "Action taken",
+        "Action taken": "Closed",
+    }
+    if allowed.get(row.status) != payload.status:
+        raise HTTPException(400, "Invalid status transition")
+    add_event(db, row, payload.status, user.role, user.id, payload.reason)
+    if payload.status == "Closed":
+        row.closed_at = utcnow()
+    db.commit()
+    return {"status": row.status}
+
+
+@router.post("/cases/{case_id}/identity")
+def identity(case_id: str, db: DB, user: Officer):
+    pilot_unit(user, db)
+    row = db.get(Case, case_id)
+    if not row:
+        raise HTTPException(404, "Case not found")
+    try:
+        return disclose(db, row, user)
+    except ValueError as exc:
+        raise HTTPException(403, str(exc))
+
+
+@router.get("/cases/{case_id}/evidence")
+def evidence_list(
+    case_id: str,
+    db: DB,
+    user: Officer,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    pilot_unit(user, db)
+    row = db.get(Case, case_id)
+    if not row or row.routed_unit_id != user.unit_id or row.assigned_staff_id != user.id:
+        raise HTTPException(403, "Officer is not assigned")
+    items = db.scalars(
+        select(Evidence)
+        .where(Evidence.case_id == row.id)
+        .order_by(Evidence.local_sealed_at)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return {
+        "items": [
+            {
+                "id": item.id,
+                "filename": item.original_filename,
+                "sha256": item.sha256,
+                "derivative_available": bool(item.derivative_storage_key),
+            }
+            for item in items
+        ]
+    }
+
+
+@router.post("/cases/{case_id}/evidence/{evidence_id}/reveal")
+def reveal(case_id: str, evidence_id: str, db: DB, user: Officer):
+    pilot_unit(user, db)
+    row = db.get(Case, case_id)
+    if not row or row.routed_unit_id != user.unit_id or row.assigned_staff_id != user.id:
+        raise HTTPException(403, "Officer is not assigned")
+    item = db.get(Evidence, evidence_id)
+    if not item or item.case_id != row.id:
+        raise HTTPException(404, "Evidence not found")
+    try:
+        derivative = read_staff_derivative(db, item, user.id)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+    return Response(
+        derivative,
+        media_type="image/png",
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
