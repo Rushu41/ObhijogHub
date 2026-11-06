@@ -29,14 +29,14 @@ Failures preserve the selected workflow state where safe, explain correction, an
 
 ## Canonical UI map
 
-| Capability | Owner | Variant |
-|---|---|---|
-| Form | Existing `.work-panel` form system | auth / onboarding / case / witness |
-| Select | Native HTML select | platform-owned popup accepted |
-| Date | Native HTML date input | platform locale/geometry accepted; stored as date-only |
-| Upload | Native file input in `.upload-card` | NID / evidence |
-| Feedback | Inline `role="alert"` and `role="status"` | error / success / warning |
-| Buttons | Existing `.primary`, `.secondary`, `.text-button` | danger uses `.danger` |
-| Scrollbar | Global `styles.css` | default document and panels |
+| Capability | Canonical owner | Source of truth | Allowed variants | Verification |
+|---|---|---|---|---|
+| Form | `.work-panel` form system | `apps/web/src/styles.css` | auth / onboarding / case / witness | production build and strict UI audit |
+| Select/Listbox | Native HTML select | `premium-ui.json` | platform-owned popup accepted | keyboard/browser inspection |
+| Date | Native HTML date input | `premium-ui.json` | platform locale/geometry accepted; date-only storage | browser locale inspection |
+| Upload | Native file input | `CitizenOnboarding.tsx`, `CaseWorkspace.tsx` | NID / evidence | type/size failure-path tests |
+| Feedback | Inline ARIA status | shared workspace components | error / success / warning | screen-reader semantics and build |
+| Buttons | `.primary`, `.secondary`, `.text-button` | `apps/web/src/styles.css` | destructive action uses `.danger` | keyboard/focus inspection |
+| Scrollbar | Global CSS baseline | `apps/web/src/theme.css` | document and overflow panels | strict UI audit and browser inspection |
 
 All authorization is enforced by the API. Client visibility is explanatory only.

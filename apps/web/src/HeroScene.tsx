@@ -22,7 +22,7 @@ export default function HeroScene() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8))
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.25
+    renderer.toneMappingExposure = 1.45
     renderer.domElement.setAttribute('aria-hidden', 'true')
     host.appendChild(renderer.domElement)
     setReady(true)
@@ -43,7 +43,8 @@ export default function HeroScene() {
     })
     bodyGeometry.center()
     const body = new THREE.Mesh(bodyGeometry, new THREE.MeshPhysicalMaterial({
-      color: 0x08777b, metalness: 0.58, roughness: 0.23, clearcoat: 1, clearcoatRoughness: 0.15,
+      color: 0x168ca0, emissive: 0x063a49, emissiveIntensity: 0.42,
+      metalness: 0.72, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.08,
     }))
     body.rotation.z = -0.07
     assembly.add(body)
@@ -57,13 +58,16 @@ export default function HeroScene() {
     innerShape.lineTo(-0.83, 0.7)
     innerShape.bezierCurveTo(-0.7, 0.79, -0.33, 0.86, 0, 1.02)
     const inset = new THREE.Mesh(new THREE.ShapeGeometry(innerShape, 16), new THREE.MeshPhysicalMaterial({
-      color: 0x104c56, metalness: 0.35, roughness: 0.31, side: THREE.DoubleSide,
+      color: 0x0b1733, emissive: 0x091f3a, emissiveIntensity: 0.5,
+      metalness: 0.48, roughness: 0.24, clearcoat: 1, side: THREE.DoubleSide,
     }))
     inset.position.z = 0.24
     inset.rotation.z = -0.07
     assembly.add(inset)
 
-    const lineMaterial = new THREE.MeshStandardMaterial({ color: 0xf3c973, metalness: 0.85, roughness: 0.22 })
+    const lineMaterial = new THREE.MeshStandardMaterial({
+      color: 0x65f2ff, emissive: 0x1db9ca, emissiveIntensity: 1.4, metalness: 0.72, roughness: 0.15,
+    })
     const check = new THREE.Group()
     const makeBar = (a: THREE.Vector3, b: THREE.Vector3) => {
       const direction = b.clone().sub(a)
@@ -79,8 +83,8 @@ export default function HeroScene() {
 
     const rings = new THREE.Group()
     scene.add(rings)
-    const ringMaterial = new THREE.MeshBasicMaterial({ color: 0x5cb4ae, transparent: true, opacity: 0.5 })
-    const goldRingMaterial = new THREE.MeshBasicMaterial({ color: 0xe3ba68, transparent: true, opacity: 0.75 })
+    const ringMaterial = new THREE.MeshBasicMaterial({ color: 0x7dede2, transparent: true, opacity: 0.62 })
+    const goldRingMaterial = new THREE.MeshBasicMaterial({ color: 0x2d7ff9, transparent: true, opacity: 0.76 })
     for (const [radius, tube, tilt, material] of [
       [2.15, 0.012, 0.38, ringMaterial], [2.48, 0.018, -0.52, goldRingMaterial],
       [2.83, 0.008, 0.85, ringMaterial],
@@ -89,24 +93,55 @@ export default function HeroScene() {
       ring.rotation.set(tilt, 0.38, tilt * 0.45)
       rings.add(ring)
     }
+
+    const latticeGeometry = new THREE.IcosahedronGeometry(2.05, 1)
+    const latticeMaterial = new THREE.MeshBasicMaterial({
+      color: 0x2d7ff9, wireframe: true, transparent: true, opacity: 0.12,
+    })
+    const lattice = new THREE.Mesh(latticeGeometry, latticeMaterial)
+    lattice.scale.set(1.05, 1.05, 0.66)
+    lattice.position.z = -0.65
+    scene.add(lattice)
+
+    const satellites = new THREE.Group()
+    scene.add(satellites)
+    const shardGeometry = new THREE.BoxGeometry(0.46, 0.31, 0.055, 2, 2, 1)
+    const shardCyan = new THREE.MeshPhysicalMaterial({
+      color: 0x7dede2, emissive: 0x087f75, emissiveIntensity: 0.68,
+      transparent: true, opacity: 0.78, metalness: 0.25, roughness: 0.16,
+    })
+    const shardBlue = new THREE.MeshPhysicalMaterial({
+      color: 0x4b9dff, emissive: 0x0c4d91, emissiveIntensity: 0.72,
+      transparent: true, opacity: 0.8, metalness: 0.3, roughness: 0.14,
+    })
+    for (let i = 0; i < 9; i++) {
+      const angle = (i / 9) * Math.PI * 2
+      const shard = new THREE.Mesh(shardGeometry, i % 3 === 0 ? shardCyan : shardBlue)
+      const baseZ = -0.05 + (i % 3) * 0.28
+      shard.position.set(Math.cos(angle) * 2.62, Math.sin(angle) * 1.72, baseZ)
+      shard.rotation.set(angle * 0.23, angle, angle * -0.42)
+      shard.userData.phase = angle
+      shard.userData.baseZ = baseZ
+      satellites.add(shard)
+    }
     const stars = new THREE.Group()
     scene.add(stars)
     const dotGeometry = new THREE.SphereGeometry(0.025, 8, 8)
-    const dotMaterial = new THREE.MeshBasicMaterial({ color: 0x6cb8b1 })
-    for (let i = 0; i < 24; i++) {
+    const dotMaterial = new THREE.MeshBasicMaterial({ color: 0x8debf5 })
+    for (let i = 0; i < 34; i++) {
       const angle = i * 2.39996
       const radius = 2.9 + (i % 5) * 0.18
       const dot = new THREE.Mesh(dotGeometry, dotMaterial)
       dot.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius * 0.8, -0.8 - (i % 3) * 0.15)
       stars.add(dot)
     }
-    scene.add(new THREE.AmbientLight(0xffffff, 1.5))
-    const key = new THREE.DirectionalLight(0xb8fff0, 4)
+    scene.add(new THREE.AmbientLight(0x7fcfc8, 1.35))
+    const key = new THREE.DirectionalLight(0xb8fff9, 5.2)
     key.position.set(-3, 5, 6)
     scene.add(key)
-    const warm = new THREE.PointLight(0xffd394, 75)
-    warm.position.set(3, -1, 4)
-    scene.add(warm)
+    const ocean = new THREE.PointLight(0x2d7ff9, 82)
+    ocean.position.set(3, -1, 4)
+    scene.add(ocean)
 
     const resize = () => {
       const { width, height } = host.getBoundingClientRect()
@@ -144,6 +179,14 @@ export default function HeroScene() {
       assembly.position.y = Math.sin(elapsed * 1.05) * 0.07
       rings.rotation.z = elapsed * 0.045
       rings.rotation.y = Math.sin(elapsed * 0.35) * 0.08
+      lattice.rotation.y = -elapsed * 0.035
+      lattice.rotation.z = elapsed * 0.018
+      satellites.rotation.z = -elapsed * 0.075
+      satellites.children.forEach(child => {
+        child.rotation.x += 0.0025
+        child.rotation.y += 0.004
+        child.position.z = child.userData.baseZ + Math.sin(elapsed * 1.25 + child.userData.phase) * 0.12
+      })
       renderer.render(scene, camera)
     }
     animate()
@@ -165,6 +208,11 @@ export default function HeroScene() {
       rings.children.forEach(child => (child as THREE.Mesh).geometry.dispose())
       ringMaterial.dispose()
       goldRingMaterial.dispose()
+      latticeGeometry.dispose()
+      latticeMaterial.dispose()
+      shardGeometry.dispose()
+      shardCyan.dispose()
+      shardBlue.dispose()
       dotGeometry.dispose()
       dotMaterial.dispose()
       renderer.dispose()

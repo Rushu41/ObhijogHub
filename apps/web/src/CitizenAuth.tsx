@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { post } from './api'
 import type { Lang } from './locales'
+import PasswordInput from './PasswordInput'
 
 export type CitizenSession = {
   token: string
@@ -50,7 +51,7 @@ export default function CitizenAuth({ lang, onAuthenticated }: { lang: Lang; onA
     </div>
     <form onSubmit={submit} noValidate>
       <label htmlFor="citizen-email">{t.email}</label><input id="citizen-email" name="email" type="email" autoComplete="email" required />
-      <label htmlFor="citizen-password">{t.password}<small>{t.passwordHint}</small></label><input id="citizen-password" name="password" type="password" minLength={12} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} required />
+      <label htmlFor="citizen-password">{t.password}<small>{t.passwordHint}</small></label><PasswordInput id="citizen-password" name="password" minLength={12} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} required showLabel={lang === 'bn' ? 'পাসওয়ার্ড দেখুন' : 'Show password'} hideLabel={lang === 'bn' ? 'পাসওয়ার্ড লুকান' : 'Hide password'} />
       {error && <p className="error" role="alert">{error}</p>}
       <button className="primary form-submit" disabled={busy}>{busy ? t.busy : mode === 'login' ? t.login : t.register}</button>
     </form>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import { post } from './api'
 import { copy, type Lang } from './locales'
 import CaseWorkspace from './CaseWorkspace'
@@ -9,6 +9,7 @@ import PoliceWorkspace from './PoliceWorkspace'
 import CitizenAuth, { type CitizenSession } from './CitizenAuth'
 import CitizenOnboarding from './CitizenOnboarding'
 import WitnessPortal from './WitnessPortal'
+import PasswordInput from './PasswordInput'
 
 const HeroScene = lazy(() => import('./HeroScene'))
 
@@ -40,6 +41,12 @@ export default function App() {
   const [staff, setStaff] = useState<Staff | null>(null)
   const [citizen, setCitizen] = useState<CitizenSession | null>(null)
   const t = copy[lang]
+
+  useEffect(() => {
+    const viewName = view === 'home' ? t.name : view === 'witness' ? (lang === 'bn' ? 'সাক্ষীর বক্তব্য' : 'Witness statement') : view === 'staff' ? t.staff : view === 'track' ? t.track : t.report
+    document.title = `${viewName} · ${t.name}`
+    document.documentElement.lang = lang === 'bn' ? 'bn' : 'en'
+  }, [lang, t, view])
 
   function navigate(next: View) {
     setError('')
@@ -143,6 +150,11 @@ export default function App() {
             <h1>{t.intro}</h1>
             <p>{t.introBody}</p>
             <div className="hero-actions"><button className="primary" onClick={startReport}>{t.report}<span aria-hidden="true">↗</span></button><button className="secondary" onClick={() => navigate('track')}>{t.track}</button></div>
+            <ul className="hero-trust" aria-label={lang === 'bn' ? 'গোপনীয়তা নীতি' : 'Privacy principles'}>
+              <li>{lang === 'bn' ? 'এনক্রিপ্টেড পরিচয়' : 'Encrypted identity'}</li>
+              <li>{lang === 'bn' ? 'মানব পর্যালোচনা' : 'Human reviewed'}</li>
+              <li>{lang === 'bn' ? 'সম্মতি-নির্ভর' : 'Consent led'}</li>
+            </ul>
           </div>
           <div className="hero-art" aria-hidden="true">
             <Suspense fallback={<div className="hero-scene"><div className="scene-fallback"><div className="scene-fallback-shield"><span>✓</span></div></div></div>}><HeroScene /></Suspense>
@@ -193,7 +205,7 @@ export default function App() {
         <div className="panel-heading"><span className="eyebrow">{t.privacy}</span><h1>{t.track}</h1><p>{t.passWarning}</p></div>
         <form onSubmit={trackCase} autoComplete="off" noValidate>
           <label htmlFor="complaint_id">{t.caseId}</label><input id="complaint_id" name="complaint_id" required />
-          <label htmlFor="passphrase">{t.passphrase}</label><input id="passphrase" name="passphrase" type="password" required />
+          <label htmlFor="passphrase">{t.passphrase}</label><PasswordInput id="passphrase" name="passphrase" required showLabel={lang === 'bn' ? 'পাসফ্রেজ দেখুন' : 'Show passphrase'} hideLabel={lang === 'bn' ? 'পাসফ্রেজ লুকান' : 'Hide passphrase'} />
           {error && <p className="error" role="alert">{error}</p>}
           <button className="primary form-submit" disabled={busy}>{busy ? t.saving : t.lookup}<span aria-hidden="true">↗</span></button>
         </form>
@@ -211,7 +223,7 @@ export default function App() {
         {staff ? <div><div className="credential"><span>{t.staffShell}</span><strong>{staff.role}</strong></div><button className="secondary" onClick={signOut}>{t.logout}</button>{staff.role === 'administrator' && <AdminWorkspace lang={lang} staff={staff} />}{(staff.role === 'reviewer' || staff.role === 'administrator') && <ReviewerWorkspace lang={lang} staff={staff} />}{(staff.role === 'officer' || staff.role === 'supervisor') && <PoliceWorkspace lang={lang} staff={staff} />}</div> :
           <form onSubmit={signIn} autoComplete="off" noValidate>
             <label htmlFor="email">{t.email}</label><input id="email" name="email" type="email" required autoComplete="username" />
-            <label htmlFor="password">{t.password}</label><input id="password" name="password" type="password" required autoComplete="current-password" />
+            <label htmlFor="password">{t.password}</label><PasswordInput id="password" name="password" required autoComplete="current-password" showLabel={lang === 'bn' ? 'পাসওয়ার্ড দেখুন' : 'Show password'} hideLabel={lang === 'bn' ? 'পাসওয়ার্ড লুকান' : 'Hide password'} />
             <label htmlFor="code">{t.code}</label><input id="code" name="code" inputMode="numeric" pattern="[0-9]{6}" required />
             {error && <p className="error" role="alert">{error}</p>}
             <button className="primary form-submit" disabled={busy}>{busy ? t.saving : t.login}<span aria-hidden="true">↗</span></button>

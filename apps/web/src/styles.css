@@ -37,7 +37,7 @@ button:disabled{cursor:not-allowed}
 .privacy-callout{display:flex;flex-direction:column;gap:7px;margin:0 0 20px}
 .privacy-callout span{font-size:.76rem;color:#5c7777}
 .success-note{padding:18px;background:#def1e9;border-left:3px solid #197b63;border-radius:7px;font-weight:800}
-.danger-zone{background:#fff7f5;border:1px solid #efd2cd;border-radius:12px;padding:20px!important;margin-top:25px}
+.danger-zone{background:#fff7f5;border:1px solid #efd2cd;border-radius:12px;padding:20px;margin-top:25px}
 .danger-zone h3{color:#7e2925}
 .danger-zone>p{color:#6f4844}
 .danger{min-height:46px;border:1px solid #9c2721;border-radius:10px;background:#9c2721;color:white;padding:11px 18px;font-weight:800}
@@ -45,3 +45,4 @@ button:disabled{cursor:not-allowed}
 .button-row{display:flex;gap:9px;flex-wrap:wrap}
 .witness-token strong{font-family:"Segoe UI",sans-serif;font-size:.86rem;letter-spacing:.01em}
 @media(max-width:850px){.citizen-chip{order:2;margin-left:auto;max-width:145px}.language{order:2}.header nav{order:3;overflow-x:auto;justify-content:flex-start}.header nav button{white-space:nowrap;flex:none}}
+.password-field{position:relative}.password-field input{padding-right:128px}.password-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#087376;font:inherit;font-size:.72rem;font-weight:800;padding:7px;cursor:pointer}.password-toggle:focus-visible{outline:2px solid #087376;outline-offset:2px}
