@@ -5,7 +5,11 @@ OpenAPI at `/docs` is the executable schema. All endpoints use `/api/v1` and JSO
 | Endpoint | Access | Purpose |
 |---|---|---|
 | `GET /health` | Public | Liveness only |
-| `POST /cases/anonymous` | Public | Create case; returns ID and passphrase once |
+| `POST /citizens/register` / `login` / `logout` | Public / citizen bearer | Citizen account and revocable one-hour session |
+| `POST /citizens/onboarding/nid/extract` | Citizen bearer | Encrypt NID document and return a local-OCR candidate |
+| `POST /citizens/onboarding/complete` | Citizen bearer | Confirm unique NID and encrypted profile fields |
+| `POST /citizens/cases` | Onboarded citizen bearer | Create case; returns ID and passphrase once |
+| `POST /cases/anonymous` | Disabled by default | Legacy local-only anonymous creation path |
 | `POST /cases/track` | Case ID and passphrase in body | View case and status timeline |
 | `POST /cases/identity/otp/start` | Case credentials | Start development mock OTP; real provider unconfigured |
 | `POST /cases/identity/otp/verify` | Case credentials and challenge | Verify code (max 3 attempts) |
@@ -14,5 +18,9 @@ OpenAPI at `/docs` is the executable schema. All endpoints use `/api/v1` and JSO
 | `POST /staff/logout` | Staff bearer | Revoke session |
 | `GET /staff/me` | Staff bearer | Current staff identity and role |
 | `POST /staff/users` | Administrator bearer | Create staff, return TOTP setup secret once |
+| `POST /citizens/cases/{complaint_id}/witnesses` | Case-owning citizen | Create a one-time witness invitation |
+| `GET/POST /witness/invitations/{token}` | Invitation token | Witness reads context and submits their own statement/consent |
+| `POST /review/cases/{id}/false-report` | Reviewer/administrator | Human-confirmed finding; fifth in 30 days suspends and flags legal review |
+| `GET /police/cases/{id}/witnesses` | Assigned pilot officer | Read statements; contact reveal requires witness consent and is audited |
 
-No route accepts an NID. No route provides identity release, evidence, reviewer queue, or police operations yet. Passphrases and staff session tokens must be transmitted over HTTPS outside localhost. The API does not currently provide rate limiting for submissions or staff login and is not safe for public exposure.
+NID numbers and documents are encrypted and never returned to staff queues. OCR is only a candidate and the citizen must confirm it. Passphrases and bearer tokens must use HTTPS outside localhost. Rate limiting, legal review, retention approval, and a security audit are still required before accepting real victim data.

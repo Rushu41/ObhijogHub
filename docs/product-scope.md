@@ -4,17 +4,17 @@ Obhijughub helps a person in Bangladesh document online harassment and retain co
 
 ## Privacy modes
 
-1. **Anonymous:** no account or structured identity fields; case ID plus unrecoverable six-word passphrase. This alone does not initiate a formal case.
-2. **Confidential:** phone OTP, encrypted identity, and case-specific consent before officer disclosure.
-3. **Verified:** phone OTP and name; representative authorisation is a future workflow.
+1. **Legacy anonymous:** case ID plus unrecoverable six-word passphrase; new creation is disabled by default.
+2. **Confidential:** registered citizen with encrypted contact/profile data and case-specific consent before officer disclosure.
+3. **Verified:** first-login NID document and citizen-confirmed OCR candidate; NID is never disclosed through the case workflow.
 
 ## Implemented local slice
 
-Anonymous submission and tracking, development OTP upgrade, encrypted identity foundation, staff MFA and sessions, Bangla/English web shell, and static emergency information. The web app does not yet offer the identity-upgrade UI.
+Citizen registration/login, mandatory first-login NID onboarding, local OCR, encrypted identity/document storage, unique keyed NID fingerprint, report tracking, evidence, witnesses, reviewer workflow, staff MFA, consent, draft/PDF generation, and the feature-flagged police pilot. Five separate reviewer-confirmed intentional false-report findings in a rolling 30 days suspend the citizen account, revoke sessions, and flag legal review; this is not an automatic finding of guilt or police report.
 
 ## Out of scope for the current slice
 
-Evidence upload, extension capture, AI classification, reviewer decisions, police operations, legal drafts, report packs, and notifications. These remain planned work; the app must not imply they are active. No NID collection, public accusation pages, face recognition, automatic platform submission, or live police integration are planned for the MVP.
+Public accusation pages, face recognition, automatic platform/police submission, and live police integration remain out of scope. Production identity storage, legal approval, rate limiting, real OTP, malware scanning, retention/appeal policy, and security review remain release blockers.
 
 ## Unresolved product decisions
 

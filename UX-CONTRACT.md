@@ -33,6 +33,7 @@ Failures preserve the selected workflow state where safe, explain correction, an
 |---|---|---|
 | Form | Existing `.work-panel` form system | auth / onboarding / case / witness |
 | Select | Native HTML select | platform-owned popup accepted |
+| Date | Native HTML date input | platform locale/geometry accepted; stored as date-only |
 | Upload | Native file input in `.upload-card` | NID / evidence |
 | Feedback | Inline `role="alert"` and `role="status"` | error / success / warning |
 | Buttons | Existing `.primary`, `.secondary`, `.text-button` | danger uses `.danger` |

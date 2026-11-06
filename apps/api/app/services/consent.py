@@ -2,7 +2,14 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.security import decrypt_identity, utcnow
-from app.models import Case, ConsentRecord, Identity, IdentityDisclosure, StaffUser
+from app.models import (
+    Case,
+    CitizenProfile,
+    ConsentRecord,
+    Identity,
+    IdentityDisclosure,
+    StaffUser,
+)
 from app.services.audit import append_audit
 
 
@@ -66,14 +73,23 @@ def disclose(db: Session, case: Case, officer: StaffUser) -> dict[str, str]:
     )
     if not consent:
         raise ValueError("No active case-specific identity consent")
-    identity = db.scalar(select(Identity).where(Identity.case_id == case.id))
-    if identity is None:
-        raise ValueError("No identity is stored")
     result: dict[str, str] = {}
-    if "phone" in consent.fields:
-        result["phone"] = decrypt_identity(identity.phone_encrypted)
-    if "name" in consent.fields and identity.name_encrypted:
-        result["name"] = decrypt_identity(identity.name_encrypted)
+    if case.citizen_id:
+        profile = db.get(CitizenProfile, case.citizen_id)
+        if profile is None:
+            raise ValueError("No verified citizen profile is stored")
+        if "phone" in consent.fields:
+            result["phone"] = decrypt_identity(profile.phone_encrypted)
+        if "name" in consent.fields:
+            result["name"] = decrypt_identity(profile.full_name_encrypted)
+    else:
+        identity = db.scalar(select(Identity).where(Identity.case_id == case.id))
+        if identity is None:
+            raise ValueError("No identity is stored")
+        if "phone" in consent.fields:
+            result["phone"] = decrypt_identity(identity.phone_encrypted)
+        if "name" in consent.fields and identity.name_encrypted:
+            result["name"] = decrypt_identity(identity.name_encrypted)
     db.add(
         IdentityDisclosure(
             case_id=case.id,

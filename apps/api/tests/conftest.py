@@ -20,6 +20,7 @@ def db(monkeypatch) -> Iterator[Session]:
     monkeypatch.setenv("EVIDENCE_KEY_BASE64", base64.b64encode(b"e" * 32).decode())
     monkeypatch.setenv("PHONE_HMAC_KEY_BASE64", base64.b64encode(b"h" * 32).decode())
     monkeypatch.setenv("DEV_OTP_ENABLED", "true")
+    monkeypatch.setenv("REQUIRE_CITIZEN_LOGIN", "false")
     settings.cache_clear()
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
@@ -36,6 +37,7 @@ def http_client(monkeypatch):
     monkeypatch.setenv("PHONE_HMAC_KEY_BASE64", base64.b64encode(b"h" * 32).decode())
     monkeypatch.setenv("DEV_OTP_ENABLED", "true")
     monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("REQUIRE_CITIZEN_LOGIN", "false")
     settings.cache_clear()
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool

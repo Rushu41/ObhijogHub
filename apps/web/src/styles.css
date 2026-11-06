@@ -19,3 +19,29 @@
 @media(max-width:850px){.hero-art{height:300px}.art-label{bottom:7px;right:7px}}
 @media(max-width:420px){.hero-art{height:235px}.scene-fallback-shield{width:108px;height:134px}.scene-fallback-shield span{font-size:3.5rem}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.scene-fallback{transition:none}}
+
+/* Authenticated citizen, identity, witness, and enforcement flows. */
+:root{scrollbar-color:#759e9b #e4efed;scrollbar-width:thin}
+*::-webkit-scrollbar{width:11px;height:11px}
+*::-webkit-scrollbar-track{background:#e4efed}
+*::-webkit-scrollbar-thumb{background:#759e9b;border:3px solid #e4efed;border-radius:999px}
+*::-webkit-scrollbar-thumb:hover{background:#477b79}
+.work-panel textarea{resize:none}
+button:disabled{cursor:not-allowed}
+.citizen-chip{max-width:185px;display:flex;align-items:center;gap:8px;border:1px solid #b6d1cd;background:#edf6f4;color:#20585b;border-radius:999px;padding:7px 11px;font-size:.72rem;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.citizen-chip span{font-size:1rem}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;background:#e7f1ef;border-radius:11px;padding:5px;margin:0 0 24px}
+.auth-tabs button{border:0;background:transparent;border-radius:8px;padding:11px;color:#486b6e;font-weight:800}
+.auth-tabs button.active{background:white;color:#086b70;box-shadow:0 3px 12px #164d5014}
+.policy-note,.privacy-callout{margin-top:24px;padding:15px 17px;background:#edf5f3;border-left:3px solid #087376;border-radius:5px;color:#426669;font-size:.82rem;line-height:1.65}
+.privacy-callout{display:flex;flex-direction:column;gap:7px;margin:0 0 20px}
+.privacy-callout span{font-size:.76rem;color:#5c7777}
+.success-note{padding:18px;background:#def1e9;border-left:3px solid #197b63;border-radius:7px;font-weight:800}
+.danger-zone{background:#fff7f5;border:1px solid #efd2cd;border-radius:12px;padding:20px!important;margin-top:25px}
+.danger-zone h3{color:#7e2925}
+.danger-zone>p{color:#6f4844}
+.danger{min-height:46px;border:1px solid #9c2721;border-radius:10px;background:#9c2721;color:white;padding:11px 18px;font-weight:800}
+.danger:hover{background:#7f1f1b}
+.button-row{display:flex;gap:9px;flex-wrap:wrap}
+.witness-token strong{font-family:"Segoe UI",sans-serif;font-size:.86rem;letter-spacing:.01em}
+@media(max-width:850px){.citizen-chip{order:2;margin-left:auto;max-width:145px}.language{order:2}.header nav{order:3;overflow-x:auto;justify-content:flex-start}.header nav button{white-space:nowrap;flex:none}}

@@ -16,12 +16,15 @@ def create_anonymous(
     description: str,
     targeted_person: bool,
     safety_signals: list[str] | None = None,
+    citizen_id: str | None = None,
 ) -> tuple[Case, str]:
     signals = safety_signals or []
     passphrase = generate_passphrase()
     complaint_id = "OBH-" + secrets.token_hex(6).upper()
     case = Case(
+        citizen_id=citizen_id,
         complaint_id=complaint_id,
+        privacy_level=3 if citizen_id else 1,
         title=title,
         description=description,
         targeted_person=targeted_person,
@@ -37,10 +40,12 @@ def create_anonymous(
             actor_role="victim",
             old_status=None,
             new_status="Submitted",
-            reason="Anonymous report submitted",
+            reason="Registered citizen report submitted"
+            if citizen_id
+            else "Anonymous report submitted",
         )
     )
-    append_audit(db, "case.created", case.id)
+    append_audit(db, "case.created", case.id, citizen_id)
     db.commit()
     return case, passphrase
 

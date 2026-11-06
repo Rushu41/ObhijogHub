@@ -17,7 +17,9 @@ class Settings(BaseSettings):
     police_pilot_enabled: bool = False
     evidence_storage_dir: str = "storage/evidence"
     identity_document_storage_dir: str = "storage/identity-documents"
+    identity_document_storage_mode: str = "file"
     tesseract_cmd: str = ""
+    require_citizen_login: bool = True
     ml_service_url: str = ""
     ml_internal_token: str = ""
     model_config = SettingsConfigDict(

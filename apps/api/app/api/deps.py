@@ -4,9 +4,10 @@ from fastapi import Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.models import Case, StaffUser
+from app.models import Case, CitizenUser, StaffUser
 from app.schemas import CaseCredentials
 from app.services.cases import authenticate_case
+from app.services.citizens import session_user as citizen_session_user
 from app.services.staff import session_user
 
 DB = Annotated[Session, Depends(get_db)]
@@ -25,6 +26,15 @@ def require_staff(db: DB, authorization: Annotated[str | None, Header()] = None)
     user = session_user(db, authorization[7:])
     if user is None:
         raise HTTPException(401, "Staff session expired")
+    return user
+
+
+def require_citizen(db: DB, authorization: Annotated[str | None, Header()] = None) -> CitizenUser:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(401, "Citizen session required")
+    user = citizen_session_user(db, authorization[7:])
+    if user is None:
+        raise HTTPException(401, "Citizen session expired or account suspended")
     return user
 
 

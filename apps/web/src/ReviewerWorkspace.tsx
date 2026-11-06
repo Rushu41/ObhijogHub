@@ -4,12 +4,13 @@ import type { Lang } from './locales'
 
 type Staff = { token: string; role: string }
 type QueueItem = { id: string; complaint_id: string; title: string; severity: string; status: string; created_at: string }
-type Detail = { id: string; complaint_id: string; title: string; description: string; severity: string; status: string; targeted_person: boolean; safety_signals: string; privacy_level: number }
+type Detail = { id: string; complaint_id: string; title: string; description: string; severity: string; status: string; targeted_person: boolean; safety_signals: string; privacy_level: number; citizen_linked: boolean; false_report_recorded: boolean }
 type Category = { slug: string; name_en: string; name_bn: string }
 type Note = { id: string; body: string; at: string }
 type Message = { id: string; body: string; at: string; sender_role: string }
 type Prediction = { id: string; label: string; confidence: number; provider: string; model_version: string; review_state: string }
 type EvidenceMeta = { id: string; filename: string; sha256: string; derivative_available: boolean; integrity_failed: boolean }
+type Witness = { id: string; status: string; label: string | null; relationship: string | null; statement: string | null; contact_consent: boolean; truth_attested: boolean; submitted_at: string | null }
 
 const words = {
   bn: { queue: 'পর্যালোচনার সারি', empty: 'এই মুহূর্তে কোনো প্রতিবেদন নেই।', open: 'দেখুন',
@@ -22,6 +23,7 @@ const words = {
     prepareDraft: 'নাগরিকের জন্য খসড়া তৈরি করুন',
     analyze: 'নিয়মভিত্তিক পরামর্শ দেখুন', analysisNote: 'এগুলো পরীক্ষামূলক অনুমান; মানব পর্যালোচনা ছাড়া কোনো সিদ্ধান্ত নয়।',
     evidence: 'প্রমাণ', reveal: 'সতর্কতা: ছবি দেখুন', revealNote: 'ছবিতে সংবেদনশীল বিষয় থাকতে পারে। দেখার ঘটনা অডিট তালিকায় যুক্ত হবে।', unavailable: 'এই ধরনের ফাইলের পরিচয়মুক্ত কপি নেই।',
+    witnesses: 'সাক্ষীর বক্তব্য', noWitnesses: 'কোনো সাক্ষীর বক্তব্য নেই।', falseReport: 'মানব পর্যালোচনায় মিথ্যা প্রতিবেদন হিসেবে নথিভুক্ত করুন', falseReason: 'যে প্রমাণে সিদ্ধান্ত নিয়েছেন', falseConfirm: 'আমি নিশ্চিত করেছি যে এই প্রতিবেদনটি ইচ্ছাকৃতভাবে মিথ্যা এবং সিদ্ধান্তের প্রমাণ নথিভুক্ত করেছি।', falseAction: 'মিথ্যা প্রতিবেদন নথিভুক্ত করুন', falseWarning: 'এই সিদ্ধান্ত ৩০ দিনের গণনায় যুক্ত হবে। পঞ্চম সিদ্ধান্তে অ্যাকাউন্ট স্থগিত ও আইনগত পর্যালোচনার জন্য চিহ্নিত হবে; স্বয়ংক্রিয় পুলিশ অভিযোগ হবে না।',
   },
   en: { queue: 'Review queue', empty: 'No reports are waiting now.', open: 'Open',
     back: 'Back to queue', decision: 'Human review decision', category: 'Suggested category',
@@ -33,6 +35,7 @@ const words = {
     prepareDraft: 'Prepare draft for victim review',
     analyze: 'Request rule-based suggestions', analysisNote: 'Development heuristics only; a human review is required before any label is accepted.',
     evidence: 'Evidence', reveal: 'Reveal image deliberately', revealNote: 'This image may be sensitive. Every reveal is audited.', unavailable: 'A sanitised copy is not available for this file type.',
+    witnesses: 'Witness statements', noWitnesses: 'No witness statements have been submitted.', falseReport: 'Record a human-confirmed false report', falseReason: 'Evidence supporting this decision', falseConfirm: 'I confirmed this report was intentionally false and documented the evidence for the decision.', falseAction: 'Record false report', falseWarning: 'This decision counts toward the rolling 30-day threshold. The fifth finding suspends the account and flags legal review; it does not automatically contact police.',
   },
 }
 
@@ -45,6 +48,7 @@ export default function ReviewerWorkspace({ lang, staff }: { lang: Lang; staff: 
   const [messages, setMessages] = useState<Message[]>([])
   const [predictions, setPredictions] = useState<Prediction[]>([])
   const [evidence, setEvidence] = useState<EvidenceMeta[]>([])
+  const [witnesses, setWitnesses] = useState<Witness[]>([])
   const [revealed, setRevealed] = useState<Record<string, string>>({})
   const urls = useRef<string[]>([])
   const [error, setError] = useState('')
@@ -57,16 +61,17 @@ export default function ReviewerWorkspace({ lang, staff }: { lang: Lang; staff: 
   async function open(id: string) {
     setError(''); setBusy(true)
     try {
-      const [d, n, m, c, p, e] = await Promise.all([
+      const [d, n, m, c, p, e, w] = await Promise.all([
         get<Detail>(`/review/cases/${id}`, staff.token),
         get<{ items: Note[] }>(`/review/cases/${id}/notes`, staff.token),
         get<{ items: Message[] }>(`/review/cases/${id}/messages`, staff.token),
         get<{ items: Category[] }>('/review/categories', staff.token),
         get<{ items: Prediction[] }>(`/review/cases/${id}/predictions`, staff.token),
         get<{ items: EvidenceMeta[] }>(`/review/cases/${id}/evidence`, staff.token),
+        get<{ items: Witness[] }>(`/review/cases/${id}/witnesses`, staff.token),
       ])
       urls.current.forEach(url => URL.revokeObjectURL(url)); urls.current = []; setRevealed({})
-      setDetail(d); setNotes(n.items); setMessages(m.items); setCategories(c.items); setPredictions(p.items); setEvidence(e.items)
+      setDetail(d); setNotes(n.items); setMessages(m.items); setCategories(c.items); setPredictions(p.items); setEvidence(e.items); setWitnesses(w.items)
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)) }
     finally { setBusy(false) }
   }
@@ -129,6 +134,19 @@ export default function ReviewerWorkspace({ lang, staff }: { lang: Lang; staff: 
     finally { setBusy(false) }
   }
 
+  async function recordFalseReport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!detail) return
+    setBusy(true); setError('')
+    const form = new FormData(event.currentTarget)
+    try {
+      await post(`/review/cases/${detail.id}/false-report`, {
+        reason: String(form.get('reason')).trim(), confirmed: form.get('confirmed') === 'on',
+      }, staff.token)
+      await open(detail.id)
+    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)) }
+    finally { setBusy(false) }
+  }
+
   if (staff.role !== 'reviewer' && staff.role !== 'administrator') return <p>{t.noAccess}</p>
   return <div className="review-workspace">
     {error && <p className="error" role="alert">{error}</p>}
@@ -139,15 +157,17 @@ export default function ReviewerWorkspace({ lang, staff }: { lang: Lang; staff: 
       <p className="meta-line">{detail.status} · {detail.safety_signals}</p>
       <section className="workspace-section"><h3>{t.analyze}</h3><p>{t.analysisNote}</p><button className="secondary" onClick={() => void analyze()} disabled={busy}>{t.analyze}</button>{predictions.length > 0 && <ul className="message-list">{predictions.map(p => <li key={p.id}><strong>{p.label}</strong><small>{p.confidence.toFixed(2)} · {p.provider} {p.model_version} · {p.review_state}</small></li>)}</ul>}</section>
       <section className="workspace-section"><h3>{t.evidence}</h3><p>{t.revealNote}</p><ul className="evidence-list">{evidence.map(item => <li key={item.id}><strong>{item.filename}</strong><small>SHA-256 {item.sha256}</small>{item.derivative_available ? <>{revealed[item.id] ? <img className="revealed-evidence" src={revealed[item.id]} alt={item.filename} /> : <button className="secondary" disabled={busy || item.integrity_failed} onClick={() => void reveal(item)}>{t.reveal}</button>}</> : <small>{t.unavailable}</small>}</li>)}</ul></section>
-      <section className="workspace-section"><h3>{t.decision}</h3><form onSubmit={decide}>
+      <section className="workspace-section"><h3>{t.witnesses}</h3>{witnesses.length ? <ul className="message-list">{witnesses.map(item => <li key={item.id}><strong>{item.label || item.relationship || item.id}</strong><small>{item.status} · {item.truth_attested ? 'truth attested' : 'not attested'} · {item.contact_consent ? 'contact consent granted' : 'no contact consent'}</small>{item.statement && <p>{item.statement}</p>}</li>)}</ul> : <p>{t.noWitnesses}</p>}</section>
+      <section className="workspace-section"><h3>{t.decision}</h3><form onSubmit={decide} noValidate>
         <label htmlFor="review-category">{t.category}</label><select id="review-category" name="category_slug"><option value="">{t.none}</option>{categories.map(c => <option value={c.slug} key={c.slug}>{lang === 'bn' ? c.name_bn : c.name_en}</option>)}</select>
         <label htmlFor="review-severity">{t.severity}</label><select id="review-severity" name="severity" defaultValue={detail.severity}>{['Low', 'Medium', 'High', 'Critical'].map(s => <option key={s}>{s}</option>)}</select>
-        <label htmlFor="review-reason">{t.reason}</label><textarea id="review-reason" name="reason" minLength={5} maxLength={500} required rows={3} />
+        <label htmlFor="review-reason">{t.reason}</label><textarea className="resize-none" id="review-reason" name="reason" minLength={5} maxLength={500} required rows={3} />
         <button className="secondary" disabled={busy}>{busy ? t.loading : t.save}</button>
       </form></section>
       {(detail.status === 'Reviewed' || detail.status === 'Draft ready') && <section className="workspace-section"><button className="secondary" onClick={() => void prepareDraft()} disabled={busy}>{t.prepareDraft}</button></section>}
-      <section className="workspace-section"><h3>{t.notes}</h3><ul className="message-list">{notes.map(n => <li key={n.id}><p>{n.body}</p></li>)}</ul><form onSubmit={event => void submitText(event, 'notes')}><label htmlFor="review-note">{t.note}</label><textarea id="review-note" name="body" required maxLength={3000} rows={3} /><button className="secondary" disabled={busy}>{t.addNote}</button></form></section>
-      <section className="workspace-section"><h3>{t.messages}</h3>{messages.length ? <ul className="message-list">{messages.map(m => <li key={m.id}><small>{m.sender_role}</small><p>{m.body}</p></li>)}</ul> : <p>{t.noMessages}</p>}<form onSubmit={event => void submitText(event, 'messages')}><label htmlFor="review-message">{t.message}</label><textarea id="review-message" name="body" required maxLength={3000} rows={3} /><button className="secondary" disabled={busy}>{t.reply}</button></form></section>
+      <section className="workspace-section"><h3>{t.notes}</h3><ul className="message-list">{notes.map(n => <li key={n.id}><p>{n.body}</p></li>)}</ul><form onSubmit={event => void submitText(event, 'notes')} noValidate><label htmlFor="review-note">{t.note}</label><textarea className="resize-none" id="review-note" name="body" required maxLength={3000} rows={3} /><button className="secondary" disabled={busy}>{t.addNote}</button></form></section>
+      <section className="workspace-section"><h3>{t.messages}</h3>{messages.length ? <ul className="message-list">{messages.map(m => <li key={m.id}><small>{m.sender_role}</small><p>{m.body}</p></li>)}</ul> : <p>{t.noMessages}</p>}<form onSubmit={event => void submitText(event, 'messages')} noValidate><label htmlFor="review-message">{t.message}</label><textarea className="resize-none" id="review-message" name="body" required maxLength={3000} rows={3} /><button className="secondary" disabled={busy}>{t.reply}</button></form></section>
+      {detail.citizen_linked && <section className="workspace-section danger-zone"><h3>{t.falseReport}</h3><p>{t.falseWarning}</p>{detail.false_report_recorded ? <span className="status-chip">{t.falseAction}</span> : <form onSubmit={recordFalseReport} noValidate><label htmlFor="false-report-reason">{t.falseReason}</label><textarea className="resize-none" id="false-report-reason" name="reason" minLength={20} maxLength={800} rows={4} required /><label className="check"><input type="checkbox" name="confirmed" required /><span>{t.falseConfirm}</span></label><button className="danger" disabled={busy}>{t.falseAction}</button></form>}</section>}
     </> : <><h2>{t.queue}</h2>{queue.length ? <ul className="queue-list">{queue.map(item => <li key={item.id}><div><small>{item.complaint_id} · {item.status}</small><strong>{item.title}</strong><span className="status-chip">{item.severity}</span></div><button className="secondary" onClick={() => void open(item.id)}>{t.open}</button></li>)}</ul> : <p>{t.empty}</p>}</>}
   </div>
 }

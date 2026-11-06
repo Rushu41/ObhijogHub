@@ -1,0 +1,107 @@
+"""Case-scoped witness invitations with witness-controlled contact consent."""
+
+from datetime import timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.security import decrypt_identity, encrypt_identity, token, token_hash, utcnow
+from app.models import Case, CitizenUser, WitnessInvite
+from app.services.audit import append_audit
+
+
+def invite(
+    db: Session, case: Case, citizen: CitizenUser, label: str, relationship: str
+) -> tuple[WitnessInvite, str]:
+    if case.citizen_id != citizen.id:
+        raise ValueError("Only the report owner can invite a witness")
+    if case.status == "Closed":
+        raise ValueError("A closed case cannot accept new witness invitations")
+    active = db.scalars(
+        select(WitnessInvite).where(
+            WitnessInvite.case_id == case.id,
+            WitnessInvite.status.in_(["invited", "submitted"]),
+        )
+    ).all()
+    if len(active) >= 10:
+        raise ValueError("This case already has the maximum of 10 witness invitations")
+    raw = token()
+    row = WitnessInvite(
+        case_id=case.id,
+        invited_by_citizen_id=citizen.id,
+        token_hash=token_hash(raw),
+        label_encrypted=encrypt_identity(label.strip()) if label.strip() else None,
+        relationship_encrypted=encrypt_identity(relationship.strip())
+        if relationship.strip()
+        else None,
+        expires_at=utcnow() + timedelta(days=14),
+    )
+    db.add(row)
+    db.flush()
+    append_audit(db, "witness.invited", row.id, citizen.id)
+    db.commit()
+    return row, raw
+
+
+def by_token(db: Session, raw: str) -> WitnessInvite | None:
+    row = db.scalar(select(WitnessInvite).where(WitnessInvite.token_hash == token_hash(raw)))
+    if (
+        not row
+        or row.expires_at.replace(tzinfo=row.expires_at.tzinfo or utcnow().tzinfo) <= utcnow()
+    ):
+        return None
+    return row
+
+
+def submit(
+    db: Session,
+    row: WitnessInvite,
+    statement: str,
+    contact: str,
+    contact_consent: bool,
+    truth_attested: bool,
+) -> WitnessInvite:
+    if row.status != "invited":
+        raise ValueError("This witness invitation has already been used")
+    if len(statement.strip()) < 20:
+        raise ValueError("The witness statement must contain at least 20 characters")
+    if len(statement.strip()) > 8000 or len(contact.strip()) > 320:
+        raise ValueError("Witness information is too long")
+    if contact_consent and not contact.strip():
+        raise ValueError("Contact information is required when contact consent is granted")
+    if not truth_attested:
+        raise ValueError(
+            "The witness must attest that the statement is accurate to their knowledge"
+        )
+    row.statement_encrypted = encrypt_identity(statement.strip())
+    row.contact_encrypted = encrypt_identity(contact.strip()) if contact.strip() else None
+    row.contact_consent = contact_consent
+    row.truth_attested = True
+    row.status = "submitted"
+    row.submitted_at = utcnow()
+    append_audit(db, "witness.statement_submitted", row.id)
+    db.commit()
+    return row
+
+
+def statement_view(row: WitnessInvite) -> dict:
+    return {
+        "id": row.id,
+        "status": row.status,
+        "label": decrypt_identity(row.label_encrypted) if row.label_encrypted else None,
+        "relationship": (
+            decrypt_identity(row.relationship_encrypted) if row.relationship_encrypted else None
+        ),
+        "statement": decrypt_identity(row.statement_encrypted) if row.statement_encrypted else None,
+        "contact_consent": row.contact_consent,
+        "truth_attested": row.truth_attested,
+        "submitted_at": row.submitted_at,
+    }
+
+
+def reveal_contact(db: Session, row: WitnessInvite, officer_id: str) -> str:
+    if row.status != "submitted" or not row.contact_consent or not row.contact_encrypted:
+        raise ValueError("The witness did not consent to officer contact")
+    append_audit(db, "witness.contact_revealed", row.id, officer_id)
+    db.commit()
+    return decrypt_identity(row.contact_encrypted)

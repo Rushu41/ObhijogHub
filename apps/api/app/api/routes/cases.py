@@ -50,6 +50,10 @@ class DraftApprove(CaseCredentials):
 
 @router.post("/anonymous", response_model=CaseCreated, status_code=201)
 def anonymous(payload: CaseCreate, db: DB):
+    if settings().require_citizen_login:
+        raise HTTPException(
+            403, "Sign in and complete identity verification before creating a report"
+        )
     case, passphrase = create_anonymous(
         db, payload.title, payload.description, payload.targeted_person, payload.safety_signals
     )

@@ -9,9 +9,10 @@ from sqlalchemy import select
 from app.api.deps import DB, require_role
 from app.core.config import settings
 from app.core.security import utcnow
-from app.models import Case, Evidence, StaffUnit, StaffUser
+from app.models import Case, Evidence, StaffUnit, StaffUser, WitnessInvite
 from app.services.consent import disclose
 from app.services.evidence import read_staff_derivative
+from app.services.witnesses import reveal_contact, statement_view
 from app.services.workflow import add_event
 
 router = APIRouter(prefix="/police", tags=["police pilot"])
@@ -166,3 +167,36 @@ def reveal(case_id: str, evidence_id: str, db: DB, user: Officer):
         media_type="image/png",
         headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
     )
+
+
+@router.get("/cases/{case_id}/witnesses")
+def witnesses(case_id: str, db: DB, user: Officer):
+    pilot_unit(user, db)
+    row = db.get(Case, case_id)
+    if not row or row.routed_unit_id != user.unit_id or row.assigned_staff_id != user.id:
+        raise HTTPException(403, "Officer is not assigned")
+    items = db.scalars(
+        select(WitnessInvite)
+        .where(WitnessInvite.case_id == row.id, WitnessInvite.status == "submitted")
+        .order_by(WitnessInvite.submitted_at)
+        .limit(20)
+    ).all()
+    return {"items": [statement_view(item) for item in items]}
+
+
+@router.post("/cases/{case_id}/witnesses/{witness_id}/contact")
+def witness_contact(case_id: str, witness_id: str, db: DB, user: Officer):
+    pilot_unit(user, db)
+    row = db.get(Case, case_id)
+    if not row or row.routed_unit_id != user.unit_id or row.assigned_staff_id != user.id:
+        raise HTTPException(403, "Officer is not assigned")
+    witness = db.get(WitnessInvite, witness_id)
+    if not witness or witness.case_id != row.id:
+        raise HTTPException(404, "Witness not found")
+    try:
+        contact = reveal_contact(db, witness, user.id)
+    except ValueError as exc:
+        raise HTTPException(403, str(exc))
+    witness.officer_contacted_at = utcnow()
+    db.commit()
+    return {"contact": contact, "consent": True}

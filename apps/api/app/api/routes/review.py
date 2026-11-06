@@ -14,12 +14,16 @@ from app.models import (
     CaseMessage,
     CaseNote,
     Evidence,
+    FalseReportFinding,
     ReviewDecision,
     StaffUser,
+    WitnessInvite,
 )
 from app.services.analysis import analyze_case
 from app.services.drafts import generate_draft
+from app.services.enforcement import record_false_report
 from app.services.evidence import read_staff_derivative
+from app.services.witnesses import statement_view
 from app.services.workflow import add_note, review_case, send_message
 
 router = APIRouter(prefix="/review", tags=["review"])
@@ -34,6 +38,11 @@ class DecisionIn(BaseModel):
 
 class TextIn(BaseModel):
     body: str = Field(min_length=1, max_length=3000)
+
+
+class FalseReportIn(BaseModel):
+    reason: str = Field(min_length=20, max_length=800)
+    confirmed: bool
 
 
 def get_case(db, case_id: str) -> Case:
@@ -95,6 +104,11 @@ def detail(case_id: str, db: DB, user: Reviewer):
         "targeted_person": row.targeted_person,
         "safety_signals": row.safety_signals,
         "privacy_level": row.privacy_level,
+        "citizen_linked": row.citizen_id is not None,
+        "false_report_recorded": db.scalar(
+            select(FalseReportFinding.id).where(FalseReportFinding.case_id == row.id)
+        )
+        is not None,
         "decisions": [
             {
                 "severity": item.severity,
@@ -105,6 +119,36 @@ def detail(case_id: str, db: DB, user: Reviewer):
             for item in decisions
         ],
     }
+
+
+@router.post("/cases/{case_id}/false-report")
+def false_report(case_id: str, payload: FalseReportIn, db: DB, user: Reviewer):
+    if not payload.confirmed:
+        raise HTTPException(400, "Explicit confirmation is required")
+    row = get_case(db, case_id)
+    try:
+        finding, count, suspended = record_false_report(db, row, user, payload.reason)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {
+        "finding_id": finding.id,
+        "findings_in_30_days": count,
+        "account_suspended": suspended,
+        "legal_review_flagged": suspended,
+        "warning": "This is a platform action, not a criminal finding or police submission.",
+    }
+
+
+@router.get("/cases/{case_id}/witnesses")
+def witnesses(case_id: str, db: DB, user: Reviewer):
+    row = get_case(db, case_id)
+    items = db.scalars(
+        select(WitnessInvite)
+        .where(WitnessInvite.case_id == row.id)
+        .order_by(WitnessInvite.created_at)
+        .limit(20)
+    ).all()
+    return {"items": [statement_view(item) for item in items]}
 
 
 @router.post("/cases/{case_id}/decision")

@@ -100,6 +100,7 @@ class CitizenIdentityDocument(Base):
     original_filename: Mapped[str] = mapped_column(String(200), nullable=False)
     media_type: Mapped[str] = mapped_column(String(80), nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    content_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
     extracted_nid_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
     status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)
     created_at: Mapped[datetime] = mapped_column(
@@ -457,6 +458,7 @@ class WitnessInvite(Base):
     statement_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
     contact_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
     contact_consent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    truth_attested: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     status: Mapped[str] = mapped_column(String(20), default="invited", nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=now, nullable=False
