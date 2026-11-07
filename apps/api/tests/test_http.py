@@ -2,7 +2,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from app.core.config import settings
+from app.core.config import Settings, settings
 from app.core.security import totp_code
 from app.services.staff import create_staff
 
@@ -31,6 +31,11 @@ def test_provider_database_url_uses_psycopg3(monkeypatch):
         "postgresql+psycopg://user:password@database.example.test/app"
     )
     settings.cache_clear()
+
+
+def test_identity_documents_default_to_database_storage(monkeypatch):
+    monkeypatch.delenv("IDENTITY_DOCUMENT_STORAGE_MODE", raising=False)
+    assert Settings(_env_file=None).identity_document_storage_mode == "database"
 
 
 def test_deployed_frontend_cors_preflight(http_client):

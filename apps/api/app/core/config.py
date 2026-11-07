@@ -19,7 +19,9 @@ class Settings(BaseSettings):
     police_pilot_enabled: bool = False
     evidence_storage_dir: str = "storage/evidence"
     identity_document_storage_dir: str = "storage/identity-documents"
-    identity_document_storage_mode: str = "file"
+    # Database storage is the safe portable default for read-only/serverless filesystems.
+    # Local development explicitly opts into file mode through .env.example.
+    identity_document_storage_mode: str = "database"
     tesseract_cmd: str = ""
     require_citizen_login: bool = True
     ml_service_url: str = ""

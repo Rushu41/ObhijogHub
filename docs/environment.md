@@ -15,7 +15,7 @@ Copy `.env.example` to `.env` in the repository root. The local application read
 | `FRONTEND_ORIGINS` | Comma-separated extra exact origins. The supplied Vercel web origin is the safe default; never use `*`. |
 | `EVIDENCE_STORAGE_DIR` | Private local directory, e.g. `storage/evidence`; never serve this directory from a web server. |
 | `IDENTITY_DOCUMENT_STORAGE_DIR` | Private local NID directory when storage mode is `file`. |
-| `IDENTITY_DOCUMENT_STORAGE_MODE` | `file` locally; use `database` on Vercel because its function filesystem is ephemeral. |
+| `IDENTITY_DOCUMENT_STORAGE_MODE` | `file` locally. The application defaults to encrypted `database` storage for read-only/serverless filesystems; set it explicitly to `database` on Vercel. |
 | `TESSERACT_CMD` | Local executable path, normally `C:\Program Files\Tesseract-OCR\tesseract.exe`. A serverless deployment needs its own OCR worker/runtime; never send an NID to an unapproved public OCR service. |
 | `REQUIRE_CITIZEN_LOGIN` | Keep `true` to require registration and completed onboarding before report creation. |
 | `POLICE_PILOT_ENABLED` | Keep `false`. A configured partner, privacy review, and pilot procedure are required before enabling it outside fictional demo data. |
