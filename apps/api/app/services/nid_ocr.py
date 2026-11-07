@@ -50,6 +50,10 @@ def _database_storage() -> bool:
     mode = settings().identity_document_storage_mode.strip().lower()
     if mode not in {"file", "database"}:
         raise RuntimeError("IDENTITY_DOCUMENT_STORAGE_MODE must be file or database")
+    # Vercel's bundled application directory is read-only. Identity documents
+    # must use the encrypted database column even if an old env value says file.
+    if os.getenv("VERCEL") == "1":
+        return True
     return mode == "database"
 
 

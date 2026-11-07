@@ -4,6 +4,7 @@ from PIL import Image
 
 from app.core.config import Settings, settings
 from app.core.security import totp_code
+from app.services.nid_ocr import _database_storage
 from app.services.staff import create_staff
 
 
@@ -36,6 +37,14 @@ def test_provider_database_url_uses_psycopg3(monkeypatch):
 def test_identity_documents_default_to_database_storage(monkeypatch):
     monkeypatch.delenv("IDENTITY_DOCUMENT_STORAGE_MODE", raising=False)
     assert Settings(_env_file=None).identity_document_storage_mode == "database"
+
+
+def test_vercel_forces_database_identity_storage(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("IDENTITY_DOCUMENT_STORAGE_MODE", "file")
+    settings.cache_clear()
+    assert _database_storage() is True
+    settings.cache_clear()
 
 
 def test_deployed_frontend_cors_preflight(http_client):

@@ -13,6 +13,8 @@ Required API production variables are `DATABASE_URL`, `APP_ENV=production`, thre
 
 Hosted provider URLs beginning with `postgresql://` or `postgres://` are normalized to SQLAlchemy's `postgresql+psycopg://` scheme at startup. Store the external hosted URL only in Vercel environment variables; never commit it.
 
+Vercel deployments always force NID documents into the encrypted database column because `/var/task` is read-only. `IDENTITY_DOCUMENT_STORAGE_MODE=file` remains available only for local or persistent private-server filesystems.
+
 Vercel functions do not provide the installed local Tesseract executable. Text PDFs can still be parsed, but image/scanned-PDF OCR requires a private OCR worker or a deployment runtime that bundles Tesseract. Do not connect NID uploads to a public OCR API. Provider body-size limits can also be lower than the application 10 MB limit.
 
 The supplied URLs are preview/demo endpoints, not approval for real victim data. Before live use, add rate limiting, real OTP, malware scanning, retention and appeal procedures, backups/restore drills, key rotation, legal review, and an independent privacy/security assessment.
