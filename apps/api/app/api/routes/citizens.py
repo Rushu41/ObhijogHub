@@ -92,16 +92,18 @@ async def nid_extract(
 ):
     content = await file.read(10 * 1024 * 1024 + 1)
     try:
-        row, candidate = store_pending(
+        row, extraction = store_pending(
             db, user, file.filename or "nid-document", file.content_type or "", content
         )
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(400, str(exc))
     return {
         "document_id": row.id,
-        "extracted_nid": candidate,
-        "ocr_status": "candidate_found" if candidate else "manual_confirmation_required",
-        "warning": "Confirm the number against your document. OCR can be wrong.",
+        "extracted_nid": extraction.nid,
+        "extracted_name": extraction.full_name,
+        "extracted_date_of_birth": extraction.date_of_birth,
+        "ocr_status": "candidate_found" if any((extraction.nid, extraction.full_name, extraction.date_of_birth)) else "manual_confirmation_required",
+        "warning": "Confirm every suggested field against your document. OCR can be wrong.",
     }
 
 
