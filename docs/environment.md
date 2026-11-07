@@ -12,6 +12,7 @@ Copy `.env.example` to `.env` in the repository root. The local application read
 | `APP_ENV` | `development` for local demo. Do not change to `production` without completing security deployment work. |
 | `DEV_OTP_ENABLED` | `true` only for local demo. The code is returned in the API response; it does not verify phone ownership or send SMS. Use `false` for any shared deployment. |
 | `FRONTEND_ORIGIN` | `http://localhost:5173` for local Vite web app. Set to the exact HTTPS web origin for a future deployment. |
+| `FRONTEND_ORIGINS` | Comma-separated extra exact origins. The supplied Vercel web origin is the safe default; never use `*`. |
 | `EVIDENCE_STORAGE_DIR` | Private local directory, e.g. `storage/evidence`; never serve this directory from a web server. |
 | `IDENTITY_DOCUMENT_STORAGE_DIR` | Private local NID directory when storage mode is `file`. |
 | `IDENTITY_DOCUMENT_STORAGE_MODE` | `file` locally; use `database` on Vercel because its function filesystem is ephemeral. |

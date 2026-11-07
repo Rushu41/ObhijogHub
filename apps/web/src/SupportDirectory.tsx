@@ -32,8 +32,8 @@ export default function SupportDirectory({ lang }: { lang: Lang }) {
       .then((data: { items: Entry[] }) => { if (data.items.length) { setEntries(data.items); setUsingOffline(false) } })
       .catch(() => undefined)
   }, [])
-  return <section className="support-section"><div className="support-heading"><span className="eyebrow">{t.heading}</span><h2>{t.heading}</h2><p>{t.intro}</p>{usingOffline && <small>{t.offline}</small>}</div>
-    <div className="support-grid">{entries.map(entry => <article key={entry.code}><h3>{lang === 'bn' ? entry.name_bn : entry.name_en}</h3>{entry.phone && <a className="support-number" href={`tel:${entry.phone}`}>{entry.phone}</a>}{entry.url && <a className="support-link" href={entry.url} target="_blank" rel="noreferrer">{entry.url.replace(/^https?:\/\//, '')} ↗</a>}<div className="support-meta"><a href={entry.source_url} target="_blank" rel="noreferrer">{t.source} ↗</a><span>{t.verified}: {entry.last_verified_at.slice(0, 10)}</span></div></article>)}</div>
-    <div className="platform-guides"><h3>{t.platform}</h3><p>{t.steps}</p><div>{guides.map(guide => <a key={guide.name} href={guide.url} target="_blank" rel="noreferrer">{guide.name} ↗</a>)}</div></div>
+  return <section className="support-section"><div className="support-heading" data-reveal><span className="eyebrow">{t.heading}</span><h2>{t.heading}</h2><p>{t.intro}</p>{usingOffline && <small>{t.offline}</small>}</div>
+    <div className="support-grid">{entries.map(entry => <article key={entry.code} data-reveal><h3>{lang === 'bn' ? entry.name_bn : entry.name_en}</h3>{entry.phone && <a className="support-number" href={`tel:${entry.phone}`}>{entry.phone}</a>}{entry.url && <a className="support-link" href={entry.url} target="_blank" rel="noreferrer">{entry.url.replace(/^https?:\/\//, '')} ↗</a>}<div className="support-meta"><a href={entry.source_url} target="_blank" rel="noreferrer">{t.source} ↗</a><span>{t.verified}: {entry.last_verified_at.slice(0, 10)}</span></div></article>)}</div>
+    <div className="platform-guides" data-reveal><h3>{t.platform}</h3><p>{t.steps}</p><div>{guides.map(guide => <a key={guide.name} href={guide.url} target="_blank" rel="noreferrer">{guide.name} ↗</a>)}</div></div>
   </section>
 }

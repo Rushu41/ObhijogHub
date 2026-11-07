@@ -7,6 +7,35 @@ from app.core.security import totp_code
 from app.services.staff import create_staff
 
 
+def test_frontend_origin_allowlist_is_exact_and_deduplicated(monkeypatch):
+    monkeypatch.setenv("FRONTEND_ORIGIN", "http://localhost:5173/")
+    monkeypatch.setenv(
+        "FRONTEND_ORIGINS",
+        "https://web-sigma-six-yaayevjq50.vercel.app, http://localhost:5173",
+    )
+    settings.cache_clear()
+    assert settings().allowed_frontend_origins() == [
+        "http://localhost:5173",
+        "https://web-sigma-six-yaayevjq50.vercel.app",
+    ]
+    settings.cache_clear()
+
+
+def test_deployed_frontend_cors_preflight(http_client):
+    client, _ = http_client
+    origin = "https://web-sigma-six-yaayevjq50.vercel.app"
+    response = client.options(
+        "/api/v1/citizens/register",
+        headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert response.headers["access-control-allow-origin"] == origin
+
+
 def test_anonymous_http_boundary(http_client):
     client, _ = http_client
     response = client.post(

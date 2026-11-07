@@ -3,7 +3,7 @@ version: alpha
 colors:
   ink: "#102a3a"
   midnight: "#04181f"
-  blue: "#2d7ff9"
+  primary: "#155fcc"
   teal: "#12b8a6"
   aqua: "#7dede2"
   mist: "#f2fbfa"
@@ -28,11 +28,33 @@ spacing:
   section: "32px"
 components:
   button:
-    radius: "10px"
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.paper}"
+    typography: "{typography.utility}"
+    rounded: "{rounded.control}"
   panel:
-    radius: "18px"
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.panel}"
   field:
-    radius: "8px"
+    backgroundColor: "{colors.mist}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+  hero:
+    backgroundColor: "{colors.midnight}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.panel}"
+  status:
+    backgroundColor: "{colors.teal}"
+    textColor: "{colors.midnight}"
+    rounded: "{rounded.pill}"
+  highlight:
+    backgroundColor: "{colors.aqua}"
+    textColor: "{colors.midnight}"
+  destructive-button:
+    backgroundColor: "{colors.danger}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.control}"
 ---
 
 # Obhijughub design context

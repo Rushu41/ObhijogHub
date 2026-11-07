@@ -48,6 +48,28 @@ export default function App() {
     document.documentElement.lang = lang === 'bn' ? 'bn' : 'en'
   }, [lang, t, view])
 
+  useEffect(() => {
+    if (view !== 'home' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    document.documentElement.classList.add('motion-ready')
+    let observer: IntersectionObserver | undefined
+    const frame = window.requestAnimationFrame(() => {
+      const nextObserver = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (!entry.isIntersecting) return
+          entry.target.classList.add('is-visible')
+          nextObserver.unobserve(entry.target)
+        })
+      }, { threshold: 0.14, rootMargin: '0px 0px -7% 0px' })
+      observer = nextObserver
+      document.querySelectorAll<HTMLElement>('[data-reveal]').forEach(element => nextObserver.observe(element))
+    })
+    return () => {
+      window.cancelAnimationFrame(frame)
+      observer?.disconnect()
+      document.documentElement.classList.remove('motion-ready')
+    }
+  }, [view])
+
   function navigate(next: View) {
     setError('')
     setTracked(null)
@@ -162,9 +184,9 @@ export default function App() {
           </div>
         </section>
         <section className="levels" aria-label={lang === 'bn' ? 'গোপনীয়তার স্তর' : 'Privacy levels'}>
-          <article><span className="level-no">01</span><h2>{t.anonymous}</h2><p>{t.anonymousText}</p></article>
-          <article><span className="level-no">02</span><h2>{t.confidential}</h2><p>{t.confidentialText}</p></article>
-          <article><span className="level-no">03</span><h2>{t.verified}</h2><p>{t.verifiedText}</p></article>
+          <article data-reveal><span className="level-no">01</span><h2>{t.anonymous}</h2><p>{t.anonymousText}</p></article>
+          <article data-reveal><span className="level-no">02</span><h2>{t.confidential}</h2><p>{t.confidentialText}</p></article>
+          <article data-reveal><span className="level-no">03</span><h2>{t.verified}</h2><p>{t.verifiedText}</p></article>
         </section>
         <SupportDirectory lang={lang} />
       </>}

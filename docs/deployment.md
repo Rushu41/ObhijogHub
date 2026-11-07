@@ -7,9 +7,9 @@ The configured preview origins are:
 - API: `https://api-nine-lake-73.vercel.app`
 - Web: `https://web-sigma-six-yaayevjq50.vercel.app`
 
-Set the web Vercel project root to `apps/web`; `.env.production` supplies the API origin. Set the API project root to `apps/api`; `api/index.py`, `requirements.txt`, and `vercel.json` provide its serverless entry point.
+Set the web Vercel project root to `apps/web`; `.env.production` supplies the API origin. Set the API project root to `apps/api`; `pyproject.toml` explicitly points Vercel to `app.main:app`. No catch-all rewrite is used because Vercel's FastAPI runtime routes the original request path to the application.
 
-Required API production variables are `DATABASE_URL`, `APP_ENV=production`, three distinct encryption/HMAC keys, `FRONTEND_ORIGIN=https://web-sigma-six-yaayevjq50.vercel.app`, `DEV_OTP_ENABLED=false`, `POLICE_PILOT_ENABLED=false`, `REQUIRE_CITIZEN_LOGIN=true`, and `IDENTITY_DOCUMENT_STORAGE_MODE=database`. Do not set `POSTGRES_PASSWORD` separately unless the provider setup uses it. Run `alembic upgrade head` against the production database from a controlled migration job before deploying application code.
+Required API production variables are `DATABASE_URL`, `APP_ENV=production`, three distinct encryption/HMAC keys, `FRONTEND_ORIGIN=https://web-sigma-six-yaayevjq50.vercel.app`, `FRONTEND_ORIGINS=https://web-sigma-six-yaayevjq50.vercel.app`, `DEV_OTP_ENABLED=false`, `POLICE_PILOT_ENABLED=false`, `REQUIRE_CITIZEN_LOGIN=true`, and `IDENTITY_DOCUMENT_STORAGE_MODE=database`. Origins are exact and deduplicated; never use a wildcard. Do not set `POSTGRES_PASSWORD` separately unless the provider setup uses it. Run `alembic upgrade head` against the production database from a controlled migration job before deploying application code.
 
 Vercel functions do not provide the installed local Tesseract executable. Text PDFs can still be parsed, but image/scanned-PDF OCR requires a private OCR worker or a deployment runtime that bundles Tesseract. Do not connect NID uploads to a public OCR API. Provider body-size limits can also be lower than the application 10 MB limit.
 

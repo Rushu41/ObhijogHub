@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     phone_hmac_key_base64: str = ""
     dev_otp_enabled: bool = False
     frontend_origin: str = "http://localhost:5173"
+    frontend_origins: str = "https://web-sigma-six-yaayevjq50.vercel.app"
     police_pilot_enabled: bool = False
     evidence_storage_dir: str = "storage/evidence"
     identity_document_storage_dir: str = "storage/identity-documents"
@@ -25,6 +26,11 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[4] / ".env", extra="ignore"
     )
+
+    def allowed_frontend_origins(self) -> list[str]:
+        """Return a deduplicated exact-origin allowlist; wildcards are never accepted."""
+        values = [self.frontend_origin, *self.frontend_origins.split(",")]
+        return list(dict.fromkeys(value.strip().rstrip("/") for value in values if value.strip()))
 
 
 @lru_cache
