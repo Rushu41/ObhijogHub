@@ -5,7 +5,7 @@ Copy `.env.example` to `.env` in the repository root. The local application read
 | Variable | What to put in it |
 |---|---|
 | `POSTGRES_PASSWORD` | A new local database password. Use the same password in `DATABASE_URL`. |
-| `DATABASE_URL` | `postgresql+psycopg://obhijughub:<password>@localhost:5432/obhijughub`. URL-encode special characters in the password. |
+| `DATABASE_URL` | Local: `postgresql+psycopg://obhijughub:<password>@localhost:5432/obhijughub`. Render/Neon-style `postgresql://` and `postgres://` URLs are normalized to Psycopg 3 automatically. URL-encode special characters in the password. |
 | `IDENTITY_KEY_BASE64` | First unique 32-byte base64 key from `python scripts/create_dev_secrets.py`. |
 | `EVIDENCE_KEY_BASE64` | Second unique 32-byte base64 key from the same command. |
 | `PHONE_HMAC_KEY_BASE64` | Third unique 32-byte base64 key from the same command. |

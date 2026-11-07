@@ -21,6 +21,18 @@ def test_frontend_origin_allowlist_is_exact_and_deduplicated(monkeypatch):
     settings.cache_clear()
 
 
+def test_provider_database_url_uses_psycopg3(monkeypatch):
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        "postgresql://user:password@database.example.test/app",
+    )
+    settings.cache_clear()
+    assert settings().database_url == (
+        "postgresql+psycopg://user:password@database.example.test/app"
+    )
+    settings.cache_clear()
+
+
 def test_deployed_frontend_cors_preflight(http_client):
     client, _ = http_client
     origin = "https://web-sigma-six-yaayevjq50.vercel.app"
