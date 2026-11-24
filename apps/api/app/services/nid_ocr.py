@@ -107,7 +107,7 @@ def _identity_from_text(text: str) -> IdentityExtraction:
         ):
             try:
                 # This is a date-only civil value; timezone conversion is intentionally inapplicable.
-                date_of_birth = datetime.strptime(  # noqa: DTZ007
+                date_of_birth = datetime.strptime(
                     raw.title(), date_format
                 ).date().isoformat()
                 break
