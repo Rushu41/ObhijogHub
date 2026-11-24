@@ -3,6 +3,6 @@
   "name": "Obhijughub Capture (prototype)",
   "version": "0.1.0",
   "description": "User-triggered evidence capture. Content stays on this device until you approve a download.",
-  "permissions": ["activeTab", "scripting", "storage"],
+  "permissions": ["activeTab", "scripting"],
   "action": { "default_title": "Capture with Obhijughub", "default_popup": "popup.html" }
 }

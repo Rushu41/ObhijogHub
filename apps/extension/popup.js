@@ -70,8 +70,12 @@ preview.addEventListener('pointerup', event => {
   context.fillStyle = '#111';
   context.fillRect(Math.min(start.x, x), Math.min(start.y, y), Math.abs(start.x - x), Math.abs(start.y - y));
   start = null;
+  revokeApproval();
 });
-document.getElementById('reset').addEventListener('click', render);
+// Any change to the image or text after approval needs a fresh, explicit approval.
+function revokeApproval() { approve.checked = false; download.disabled = true; }
+document.getElementById('reset').addEventListener('click', () => { render(); revokeApproval(); });
+text.addEventListener('input', revokeApproval);
 approve.addEventListener('change', () => { download.disabled = !approve.checked || !image; });
 document.getElementById('ocr').addEventListener('click', async () => {
   if (!image) return;
@@ -82,6 +86,7 @@ document.getElementById('ocr').addEventListener('click', async () => {
     const detector = new globalThis.TextDetector();
     const found = await detector.detect(preview);
     text.value = found.map(item => item.rawValue).filter(Boolean).join('\n');
+    revokeApproval();
     status.textContent = 'OCR লেখা যাচাই ও সম্পাদনা করুন; এটি নিশ্চিত ফল নয়।';
   } catch { status.textContent = 'OCR চলেনি। লেখা নিজে লিখুন।'; }
 });
