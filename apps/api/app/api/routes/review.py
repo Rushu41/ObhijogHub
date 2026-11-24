@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
@@ -19,7 +19,7 @@ from app.models import (
     StaffUser,
     WitnessInvite,
 )
-from app.services.analysis import analyze_case
+from app.services.analysis import MLUnavailable, analyze_case, ml_status, review_prediction
 from app.services.drafts import generate_draft
 from app.services.enforcement import record_false_report
 from app.services.evidence import read_staff_derivative
@@ -38,6 +38,10 @@ class DecisionIn(BaseModel):
 
 class TextIn(BaseModel):
     body: str = Field(min_length=1, max_length=3000)
+
+
+class PredictionReviewIn(BaseModel):
+    state: Literal["confirmed", "dismissed"]
 
 
 class FalseReportIn(BaseModel):
@@ -250,7 +254,7 @@ def analyze(case_id: str, db: DB, user: Reviewer):
     row = get_case(db, case_id)
     try:
         predictions = analyze_case(db, row, user)
-    except RuntimeError as exc:
+    except MLUnavailable as exc:
         raise HTTPException(503, str(exc))
     return {
         "items": [
@@ -265,6 +269,30 @@ def analyze(case_id: str, db: DB, user: Reviewer):
             for item in predictions
         ],
         "warning": "Development heuristics only; human review required",
+    }
+
+
+@router.get("/ml/status")
+def ml_service_status(user: Reviewer):
+    return ml_status()
+
+
+@router.post("/cases/{case_id}/predictions/{prediction_id}/review")
+def review_suggestion(
+    case_id: str, prediction_id: str, payload: PredictionReviewIn, db: DB, user: Reviewer
+):
+    row = get_case(db, case_id)
+    try:
+        item = review_prediction(db, row, prediction_id, user, payload.state)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc))
+    return {
+        "id": item.id,
+        "label": item.label,
+        "model_version": item.model_version,
+        "review_state": item.review_state,
+        "case_status": row.status,
+        "note": "Recorded as reviewer feedback only; the case decision is unchanged.",
     }
 
 

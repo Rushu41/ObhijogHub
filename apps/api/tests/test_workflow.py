@@ -123,3 +123,144 @@ def test_victim_can_raise_severity_and_reopen_within_thirty_days(db):
     reopen(db, case, "The harassment resumed today")
     assert case.status == "Submitted" and case.closed_at is None
     assert verify_chain(db)
+
+
+def _fake_ml_response(body):
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return body
+
+    return FakeResponse()
+
+
+def test_malformed_ml_response_stores_nothing(db, monkeypatch):
+    from app.models import AbusePrediction
+    from app.services.analysis import MLUnavailable
+
+    case, _ = create_anonymous(db, "Online threat", "A threatening message was sent online.", True)
+    reviewer, _ = create_staff(db, "reviewer@example.test", "long secure password", "reviewer")
+    monkeypatch.setenv("ML_SERVICE_URL", "http://127.0.0.1:8001")
+    settings.cache_clear()
+    out_of_range = {
+        "label": "x",
+        "confidence": 7,
+        "provider": "p",
+        "model_version": "1",
+        "analyzed_at": "2026-11-05T00:00:00Z",
+        "evidence_reference": "r",
+    }
+    bad_bodies = [
+        {"suggestions": [{"label": "threats"}]},
+        {"suggestions": [out_of_range]},
+        {"suggestions": "not a list"},
+        ["not", "an", "object"],
+    ]
+    for body in bad_bodies:
+        response = _fake_ml_response(body)
+        monkeypatch.setattr(
+            "app.services.analysis.httpx.post", lambda *a, response=response, **k: response
+        )
+        with pytest.raises(MLUnavailable, match="invalid response"):
+            analyze_case(db, case, reviewer)
+    assert db.scalar(select(AbusePrediction)) is None
+    assert case.status == "Submitted"
+
+
+def test_ml_outage_never_blocks_case_workflow(db, monkeypatch):
+    import httpx
+
+    from app.services.analysis import MLUnavailable, ml_status
+
+    case, _ = create_anonymous(db, "Online threat", "A threatening message was sent online.", True)
+    reviewer, _ = create_staff(db, "reviewer@example.test", "long secure password", "reviewer")
+    assert ml_status()["configured"] is False
+    with pytest.raises(MLUnavailable, match="not configured"):
+        analyze_case(db, case, reviewer)
+    monkeypatch.setenv("ML_SERVICE_URL", "http://127.0.0.1:8001")
+    settings.cache_clear()
+
+    def timeout(*args, **kwargs):
+        raise httpx.ConnectTimeout("timed out")
+
+    monkeypatch.setattr("app.services.analysis.httpx.post", timeout)
+    monkeypatch.setattr("app.services.analysis.httpx.get", timeout)
+    with pytest.raises(MLUnavailable, match="unavailable"):
+        analyze_case(db, case, reviewer)
+    status = ml_status()
+    assert status["configured"] is True and status["available"] is False
+    review_case(db, case, reviewer, "Medium", None, "Reviewed without any AI suggestion")
+    assert case.status == "Reviewed"
+
+
+def test_prediction_review_is_feedback_only(db):
+    from datetime import UTC, datetime
+
+    from app.models import AbusePrediction
+    from app.services.analysis import review_prediction
+
+    case, _ = create_anonymous(db, "Online threat", "A threatening message was sent online.", True)
+    reviewer, _ = create_staff(db, "reviewer@example.test", "long secure password", "reviewer")
+    row = AbusePrediction(
+        case_id=case.id,
+        label="threats",
+        confidence=0.55,
+        provider="rule-based-development",
+        model_version="0.1.0",
+        analyzed_at=datetime.now(UTC),
+        evidence_reference="case:x",
+    )
+    db.add(row)
+    db.commit()
+    severity, status = case.severity, case.status
+    reviewed = review_prediction(db, case, row.id, reviewer, "dismissed")
+    assert reviewed.review_state == "dismissed" and reviewed.reviewer_id == reviewer.id
+    assert review_prediction(db, case, row.id, reviewer, "dismissed").id == row.id
+    assert (case.severity, case.status) == (severity, status)
+    with pytest.raises(ValueError):
+        review_prediction(db, case, row.id, reviewer, "guilty")
+    other, _ = create_anonymous(db, "Another report", "A different report from someone.", True)
+    with pytest.raises(LookupError):
+        review_prediction(db, other, row.id, reviewer, "confirmed")
+    assert verify_chain(db)
+
+
+def test_witness_views_separate_status_from_statement(db):
+    from datetime import timedelta
+
+    from app.core.security import utcnow
+    from app.models import CitizenUser
+    from app.services.witnesses import (
+        WITNESS_GUIDANCE,
+        by_token,
+        invite,
+        statement_view,
+        status_view,
+        submit,
+    )
+
+    citizen = CitizenUser(email="citizen@example.test", password_hash="x")
+    db.add(citizen)
+    db.commit()
+    case, _ = create_anonymous(
+        db, "Online threat", "A threat was sent to me online.", True, citizen_id=citizen.id
+    )
+    row, _ = invite(db, case, citizen, "Classmate", "Friend")
+    submit(db, row, "I saw the threatening message on the screen.", "01712345678", True, True)
+    citizen_view = status_view(row)
+    assert citizen_view["status"] == "submitted"
+    assert "statement" not in citizen_view and "01712345678" not in str(citizen_view)
+    reviewer_view = statement_view(row)
+    assert reviewer_view["statement"].startswith("I saw")
+    assert "01712345678" not in str(reviewer_view)
+    with pytest.raises(ValueError, match="already been used"):
+        submit(db, row, "A second different statement text here.", "", False, True)
+    expired, expired_raw = invite(db, case, citizen, "Neighbour", "Neighbour")
+    expired.expires_at = utcnow() - timedelta(seconds=1)
+    db.commit()
+    assert by_token(db, expired_raw) is None
+    assert status_view(expired)["status"] == "expired"
+    assert by_token(db, "not-a-real-token-value-at-all") is None
+    assert "not being asked to support any outcome" in WITNESS_GUIDANCE

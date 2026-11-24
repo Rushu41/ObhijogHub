@@ -3,10 +3,11 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.api.deps import DB, require_case
 from app.core.config import settings
+from app.core.security import utcnow
 from app.models import CaseEvent, CaseMessage, ConsentRecord, Notification
 from app.schemas import (
     CaseCreate,
@@ -32,6 +33,10 @@ router = APIRouter(prefix="/cases", tags=["cases"])
 
 class CaseText(CaseCredentials):
     body: str = Field(min_length=1, max_length=3000)
+
+
+class NotificationsRead(CaseCredentials):
+    notification_ids: list[str] | None = Field(default=None, max_length=100)
 
 
 class ReopenRequest(CaseCredentials):
@@ -181,6 +186,22 @@ def victim_notifications(
             for item in items
         ]
     }
+
+
+@router.post("/notifications/read")
+def mark_notifications_read(payload: NotificationsRead, db: DB):
+    """Mark the victim's notifications read; repeating the call changes nothing further."""
+    case = require_case(db, payload)
+    query = update(Notification).where(
+        Notification.case_id == case.id,
+        Notification.recipient_role == "victim",
+        Notification.read_at.is_(None),
+    )
+    if payload.notification_ids is not None:
+        query = query.where(Notification.id.in_(payload.notification_ids))
+    result = db.execute(query.values(read_at=utcnow()))
+    db.commit()
+    return {"marked_read": result.rowcount or 0}
 
 
 @router.post("/reopen")
