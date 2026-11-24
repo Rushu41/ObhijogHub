@@ -14,14 +14,21 @@ from app.models import (
     CaseMessage,
     CaseNote,
     Evidence,
+    FalseReportAppeal,
     FalseReportFinding,
     ReviewDecision,
     StaffUser,
     WitnessInvite,
 )
 from app.services.analysis import MLUnavailable, analyze_case, ml_status, review_prediction
+from app.services.audit import append_audit
 from app.services.drafts import generate_draft
-from app.services.enforcement import record_false_report
+from app.services.enforcement import (
+    appeal_detail,
+    appeal_summary,
+    decide_appeal,
+    record_false_report,
+)
 from app.services.evidence import read_staff_derivative
 from app.services.witnesses import statement_view
 from app.services.workflow import add_note, review_case, send_message
@@ -42,6 +49,11 @@ class TextIn(BaseModel):
 
 class PredictionReviewIn(BaseModel):
     state: Literal["confirmed", "dismissed"]
+
+
+class AppealDecisionIn(BaseModel):
+    outcome: Literal["upheld", "overturned"]
+    reason: str = Field(min_length=20, max_length=800)
 
 
 class FalseReportIn(BaseModel):
@@ -140,6 +152,59 @@ def false_report(case_id: str, payload: FalseReportIn, db: DB, user: Reviewer):
         "account_suspended": suspended,
         "legal_review_flagged": suspended,
         "warning": "This is a platform action, not a criminal finding or police submission.",
+    }
+
+
+@router.get("/appeals")
+def appeals(
+    db: DB,
+    user: Reviewer,
+    status: Annotated[Literal["pending", "upheld", "overturned"], Query()] = "pending",
+    offset: Annotated[int, Query(ge=0, le=10000)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+):
+    rows = db.scalars(
+        select(FalseReportAppeal)
+        .where(FalseReportAppeal.status == status)
+        .order_by(FalseReportAppeal.submitted_at)
+        .offset(offset)
+        .limit(limit)
+    ).all()
+    return {"items": [appeal_summary(db, row) for row in rows]}
+
+
+def get_appeal(db, appeal_id: str) -> FalseReportAppeal:
+    row = db.get(FalseReportAppeal, appeal_id)
+    if not row:
+        raise HTTPException(404, "Appeal not found")
+    return row
+
+
+@router.get("/appeals/{appeal_id}")
+def appeal(appeal_id: str, db: DB, user: Reviewer):
+    row = get_appeal(db, appeal_id)
+    append_audit(db, "false_report.appeal_viewed", row.id, user.id)
+    db.commit()
+    return appeal_detail(db, row)
+
+
+@router.post("/appeals/{appeal_id}/decision")
+def appeal_decision(appeal_id: str, payload: AppealDecisionIn, db: DB, user: Reviewer):
+    row = get_appeal(db, appeal_id)
+    try:
+        decided, count, reinstated = decide_appeal(
+            db, row, user, payload.outcome, payload.reason
+        )
+    except PermissionError as exc:
+        raise HTTPException(403, str(exc))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {
+        "status": decided.status,
+        "findings_in_30_days": count,
+        "account_reinstated": reinstated,
     }
 
 

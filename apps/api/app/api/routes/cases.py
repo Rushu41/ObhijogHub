@@ -24,6 +24,7 @@ from app.schemas import (
 from app.services.cases import create_anonymous
 from app.services.consent import grant, revoke
 from app.services.drafts import approve_draft, latest_draft
+from app.services.enforcement import appeal_status, submit_appeal
 from app.services.identity import begin_otp, upgrade, verify_otp
 from app.services.report_pack import build_report_pack
 from app.services.workflow import raise_severity, reopen, send_message
@@ -37,6 +38,10 @@ class CaseText(CaseCredentials):
 
 class NotificationsRead(CaseCredentials):
     notification_ids: list[str] | None = Field(default=None, max_length=100)
+
+
+class FalseReportAppealIn(CaseCredentials):
+    statement: str = Field(min_length=50, max_length=3000)
 
 
 class ReopenRequest(CaseCredentials):
@@ -202,6 +207,22 @@ def mark_notifications_read(payload: NotificationsRead, db: DB):
     result = db.execute(query.values(read_at=utcnow()))
     db.commit()
     return {"marked_read": result.rowcount or 0}
+
+
+@router.post("/false-report/appeal", status_code=201)
+def false_report_appeal(payload: FalseReportAppealIn, db: DB):
+    """Case credentials, not a citizen session, so a suspended account can still appeal."""
+    case = require_case(db, payload)
+    try:
+        appeal = submit_appeal(db, case, payload.statement)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {"appeal_id": appeal.id, "status": appeal.status}
+
+
+@router.post("/false-report/status")
+def false_report_status(payload: CaseCredentials, db: DB):
+    return appeal_status(db, require_case(db, payload))
 
 
 @router.post("/reopen")

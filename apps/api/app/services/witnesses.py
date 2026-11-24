@@ -62,7 +62,7 @@ def effective_status(row: WitnessInvite) -> str:
 
 def by_token(db: Session, raw: str) -> WitnessInvite | None:
     row = db.scalar(select(WitnessInvite).where(WitnessInvite.token_hash == token_hash(raw)))
-    if not row or is_expired(row):
+    if not row or row.status == "cancelled" or is_expired(row):
         return None
     return row
 
@@ -94,6 +94,18 @@ def submit(
     row.status = "submitted"
     row.submitted_at = utcnow()
     append_audit(db, "witness.statement_submitted", row.id)
+    db.commit()
+    return row
+
+
+def cancel_invite(db: Session, row: WitnessInvite, citizen: CitizenUser) -> WitnessInvite:
+    """The report owner may withdraw an unused invitation; the token stops working at once."""
+    if row.invited_by_citizen_id != citizen.id:
+        raise PermissionError("Only the person who sent this invitation can cancel it")
+    if row.status != "invited":
+        raise ValueError("Only an unused invitation can be cancelled")
+    row.status = "cancelled"
+    append_audit(db, "witness.invitation_cancelled", row.id, citizen.id)
     db.commit()
     return row
 
