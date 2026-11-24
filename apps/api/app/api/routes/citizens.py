@@ -11,7 +11,7 @@ from app.schemas import CaseCreate, CaseCreated
 from app.services.cases import create_anonymous
 from app.services.citizens import complete_onboarding, login, logout, register
 from app.services.nid_ocr import store_pending
-from app.services.witnesses import invite, statement_view
+from app.services.witnesses import cancel_invite, invite, status_view
 
 router = APIRouter(prefix="/citizens", tags=["citizens"])
 Citizen = Annotated[CitizenUser, Depends(require_citizen)]
@@ -172,4 +172,20 @@ def list_witnesses(case_id: str, db: DB, user: Citizen):
         .order_by(WitnessInvite.created_at.desc())
         .limit(20)
     ).all()
-    return {"items": [statement_view(row) for row in rows]}
+    # Status only: the case owner must never read what a witness wrote.
+    return {"items": [status_view(row) for row in rows]}
+
+
+@router.post("/cases/{case_id}/witnesses/{witness_id}/cancel")
+def cancel_witness(case_id: str, witness_id: str, db: DB, user: Citizen):
+    case = db.scalar(select(Case).where(Case.complaint_id == case_id.upper()))
+    row = db.get(WitnessInvite, witness_id)
+    if not case or case.citizen_id != user.id or not row or row.case_id != case.id:
+        raise HTTPException(404, "Witness invitation not found")
+    try:
+        cancel_invite(db, row, user)
+    except PermissionError as exc:
+        raise HTTPException(403, str(exc))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return status_view(row)

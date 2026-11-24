@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import DB
 from app.models import Case
-from app.services.witnesses import by_token, submit
+from app.services.witnesses import WITNESS_GUIDANCE, by_token, submit
 
 router = APIRouter(prefix="/witness", tags=["witness"])
 
@@ -30,6 +30,7 @@ def invitation(payload: WitnessToken, db: DB):
         "complaint_id": case.complaint_id if case else None,
         "case_title": case.title if case else None,
         "expires_at": row.expires_at,
+        "guidance": WITNESS_GUIDANCE,
     }
 
 

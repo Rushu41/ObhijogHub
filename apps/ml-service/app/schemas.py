@@ -1,6 +1,9 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
+
+SCHEMA_VERSION = "1"
 
 
 class TextInput(BaseModel):
@@ -15,11 +18,22 @@ class Suggestion(BaseModel):
     model_version: str
     analyzed_at: datetime
     evidence_reference: str
-    human_review_state: str
+    human_review_state: Literal["pending"]
     explanation: str
 
 
 class TextOutput(BaseModel):
+    schema_version: str = SCHEMA_VERSION
     suggestions: list[Suggestion]
     signals: list[str]
     warning: str
+
+
+class HealthOutput(BaseModel):
+    status: Literal["ok"]
+    provider: str
+    model_version: str
+    schema_version: str
+    labels: list[str]
+    decisional: Literal[False]
+    note: str

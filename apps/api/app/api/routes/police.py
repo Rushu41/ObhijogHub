@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import case as sql_case
 from sqlalchemy import select
 
-from app.api.deps import DB, require_role
+from app.api.deps import DB, require_role, require_staff
 from app.core.config import settings
 from app.core.security import utcnow
 from app.models import Case, Evidence, StaffUnit, StaffUser, WitnessInvite
@@ -26,6 +26,23 @@ def pilot_unit(user: StaffUser, db) -> StaffUnit:
     if not unit or not unit.pilot_enabled:
         raise HTTPException(503, "Police pilot unit is not configured")
     return unit
+
+
+@router.get("/status")
+def pilot_status(db: DB, user: Annotated[StaffUser, Depends(require_staff)]):
+    """Let any staff UI show the pilot as disabled without treating that as an error."""
+    enabled = settings().police_pilot_enabled
+    unit = db.get(StaffUnit, user.unit_id) if user.unit_id else None
+    return {
+        "pilot_enabled": enabled,
+        "unit_configured": bool(unit and unit.pilot_enabled),
+        "available_to_you": bool(
+            enabled and unit and unit.pilot_enabled and user.role in ("officer", "supervisor")
+        ),
+        "note": (
+            "Partner pilot only. Disabled unless configured; no live police integration exists."
+        ),
+    }
 
 
 @router.get("/queue")
@@ -86,9 +103,9 @@ class ActionIn(BaseModel):
 
 @router.post("/cases/{case_id}/action")
 def action(case_id: str, payload: ActionIn, db: DB, user: Officer):
-    pilot_unit(user, db)
+    unit = pilot_unit(user, db)
     row = db.get(Case, case_id)
-    if not row or row.assigned_staff_id != user.id:
+    if not row or row.assigned_staff_id != user.id or row.routed_unit_id != unit.id:
         raise HTTPException(403, "Officer is not assigned")
     allowed = {
         "Claimed": "Investigation started",

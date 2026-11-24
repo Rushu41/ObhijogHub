@@ -1,13 +1,24 @@
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
-from fastapi.responses import Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import select
 
 from app.api.deps import DB, require_case
 from app.models import Evidence
 from app.schemas import CaseCredentials
-from app.services.evidence import read_verified, seal
+from app.services.evidence import (
+    MAX_EVIDENCE_BYTES,
+    EvidenceTooLarge,
+    find_duplicate,
+    read_verified,
+    seal,
+)
+from app.services.evidence_adapters import (
+    MALWARE_SCAN_NOT_CONFIGURED,
+    TIMESTAMP_LOCAL_ONLY,
+)
 
 router = APIRouter(prefix="/evidence", tags=["evidence"])
 
@@ -20,8 +31,13 @@ def metadata(row: Evidence):
         "size": row.size,
         "sha256": row.sha256,
         "local_sealed_at": row.local_sealed_at,
-        "trusted_timestamp": None,
-        "timestamp_status": "local timestamp only; RFC 3161 unavailable",
+        "trusted_timestamp": row.trusted_timestamp_reference,
+        "timestamp_status": (
+            "RFC 3161 token recorded"
+            if row.trusted_timestamp_reference
+            else TIMESTAMP_LOCAL_ONLY
+        ),
+        "malware_scan_status": MALWARE_SCAN_NOT_CONFIGURED,
         "integrity_failed": row.integrity_failed,
     }
 
@@ -39,7 +55,17 @@ async def upload(
     if not approved:
         raise HTTPException(400, "Explicit approval is required")
     # A bounded read prevents untrusted clients from streaming unlimited data into memory.
-    content = await file.read(100 * 1024 * 1024 + 1)
+    content = await file.read(MAX_EVIDENCE_BYTES + 1)
+    if len(content) > MAX_EVIDENCE_BYTES:
+        raise HTTPException(413, "File exceeds the maximum evidence size")
+    if not content:
+        raise HTTPException(400, "The uploaded file is empty")
+    existing = find_duplicate(db, case, content)
+    if existing is not None:
+        # Retried or repeated uploads of identical bytes return the original sealed record.
+        return JSONResponse(
+            jsonable_encoder({**metadata(existing), "duplicate": True}), status_code=200
+        )
     try:
         row = seal(
             db,
@@ -50,9 +76,11 @@ async def upload(
             approved,
             source_url,
         )
+    except EvidenceTooLarge as exc:
+        raise HTTPException(413, str(exc))
     except ValueError as exc:
         raise HTTPException(400, str(exc))
-    return metadata(row)
+    return {**metadata(row), "duplicate": False}
 
 
 @router.post("/{evidence_id}/download")

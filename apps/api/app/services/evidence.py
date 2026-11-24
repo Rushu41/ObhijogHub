@@ -9,12 +9,14 @@ from pathlib import Path
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from PIL import Image, UnidentifiedImageError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.security import _key, utcnow
 from app.models import Case, Evidence
 from app.services.audit import append_audit
+from app.services.evidence_adapters import request_trusted_timestamp, scan_for_malware
 
 SIGNATURES = {
     "image/png": (b"\x89PNG\r\n\x1a\n", 25 * 1024 * 1024),
@@ -22,6 +24,26 @@ SIGNATURES = {
     "application/pdf": (b"%PDF-", 25 * 1024 * 1024),
     "video/mp4": (b"\x00\x00", 100 * 1024 * 1024),
 }
+MAX_EVIDENCE_BYTES = max(limit for _, limit in SIGNATURES.values())
+MEDIA_TYPE_ALIASES = {"image/jpg": "image/jpeg", "image/pjpeg": "image/jpeg"}
+
+
+class EvidenceTooLarge(ValueError):
+    """Raised when content exceeds the limit for its declared media type."""
+
+
+def normalise_media_type(media_type: str) -> str:
+    """Drop parameters and case so `image/JPEG; charset=x` matches the allowlist."""
+    base = media_type.split(";", 1)[0].strip().lower()
+    return MEDIA_TYPE_ALIASES.get(base, base)
+
+
+def find_duplicate(db: Session, case: Case, content: bytes) -> Evidence | None:
+    """Return already-sealed evidence with identical bytes so retried uploads are idempotent."""
+    digest = hashlib.sha256(content).hexdigest()
+    return db.scalar(
+        select(Evidence).where(Evidence.case_id == case.id, Evidence.sha256 == digest).limit(1)
+    )
 
 
 def _storage_path(key: str) -> Path:
@@ -89,8 +111,17 @@ def seal(
         )
     if not approved:
         raise ValueError("Explicit victim approval is required before upload")
+    media_type = normalise_media_type(media_type)
+    if media_type in SIGNATURES and len(content) > SIGNATURES[media_type][1]:
+        raise EvidenceTooLarge(
+            f"File exceeds the {SIGNATURES[media_type][1] // (1024 * 1024)} MB limit "
+            f"for {media_type}"
+        )
     if not _valid_content(media_type, content):
         raise ValueError("Unsupported or invalid file content")
+    scan = scan_for_malware(content, media_type)
+    if scan.verdict == "infected":
+        raise ValueError("The file was rejected by the malware scanner")
     if source_url and (
         len(source_url) > 2000 or not source_url.startswith(("https://", "http://"))
     ):
@@ -98,6 +129,7 @@ def seal(
     name = Path(filename.replace("\\", "/")).name[:200] or "evidence"
     derivative = _sanitised_image(media_type, content)
     digest = hashlib.sha256(content).hexdigest()
+    timestamp = request_trusted_timestamp(digest)
     key = secrets.token_hex(24)
     path = _storage_path(key)
     derivative_key = secrets.token_hex(24) if derivative else None
@@ -118,6 +150,7 @@ def seal(
             uploader_role="victim",
             source_url=source_url,
             local_sealed_at=utcnow(),
+            trusted_timestamp_reference=timestamp.reference,
         )
         db.add(row)
         db.flush()
@@ -132,21 +165,21 @@ def seal(
         raise
 
 
-def read_verified(db: Session, row: Evidence) -> bytes:
+def read_verified(db: Session, row: Evidence, actor_id: str | None = None) -> bytes:
     try:
         encrypted = _storage_path(row.storage_key).read_bytes()
         content = AESGCM(_key("evidence_key_base64")).decrypt(encrypted[:12], encrypted[12:], None)
     except (OSError, ValueError, InvalidTag, RuntimeError):
         row.integrity_failed = True
-        append_audit(db, "evidence.integrity_failed", row.id)
+        append_audit(db, "evidence.integrity_failed", row.id, actor_id)
         db.commit()
         raise ValueError("Evidence cannot be verified")
     if hashlib.sha256(content).hexdigest() != row.sha256:
         row.integrity_failed = True
-        append_audit(db, "evidence.integrity_failed", row.id)
+        append_audit(db, "evidence.integrity_failed", row.id, actor_id)
         db.commit()
         raise ValueError("Evidence hash mismatch")
-    append_audit(db, "evidence.viewed_verified", row.id)
+    append_audit(db, "evidence.viewed_verified", row.id, actor_id)
     db.commit()
     return content
 
@@ -154,7 +187,7 @@ def read_verified(db: Session, row: Evidence) -> bytes:
 def read_staff_derivative(db: Session, row: Evidence, staff_id: str) -> bytes:
     if not row.derivative_storage_key or not row.derivative_sha256:
         raise ValueError("No sanitised image copy is available")
-    read_verified(db, row)
+    read_verified(db, row, staff_id)
     try:
         encrypted = _storage_path(row.derivative_storage_key).read_bytes()
         derivative = AESGCM(_key("evidence_key_base64")).decrypt(

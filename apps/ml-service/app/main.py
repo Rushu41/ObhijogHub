@@ -3,15 +3,23 @@ import hmac
 from fastapi import FastAPI, Header, HTTPException
 
 from app.config import settings
-from app.rule_based import analyze
-from app.schemas import TextInput, TextOutput
+from app.rule_based import LABELS, MODEL, VERSION, analyze
+from app.schemas import SCHEMA_VERSION, HealthOutput, TextInput, TextOutput
 
-app = FastAPI(title="Obhijughub ML development service", version="0.1.0")
+app = FastAPI(title="Obhijughub ML development service", version=VERSION)
 
 
-@app.get("/health")
+@app.get("/health", response_model=HealthOutput)
 async def health():
-    return {"status": "ok", "provider": "rule-based-development"}
+    return HealthOutput(
+        status="ok",
+        provider=MODEL,
+        model_version=VERSION,
+        schema_version=SCHEMA_VERSION,
+        labels=sorted(LABELS),
+        decisional=False,
+        note="Development keyword heuristics; uncalibrated suggestions for human review only.",
+    )
 
 
 @app.post("/v1/analyze/text", response_model=TextOutput)

@@ -43,12 +43,26 @@ def invite(
     return row, raw
 
 
+WITNESS_GUIDANCE = (
+    "Describe only what you personally saw or received. You are not being asked to "
+    "support any outcome, and you may decline to take part."
+)
+
+
+def is_expired(row: WitnessInvite) -> bool:
+    return row.expires_at.replace(tzinfo=row.expires_at.tzinfo or utcnow().tzinfo) <= utcnow()
+
+
+def effective_status(row: WitnessInvite) -> str:
+    """Unused invitations past their expiry are reported as expired, not as still open."""
+    if row.status == "invited" and is_expired(row):
+        return "expired"
+    return row.status
+
+
 def by_token(db: Session, raw: str) -> WitnessInvite | None:
     row = db.scalar(select(WitnessInvite).where(WitnessInvite.token_hash == token_hash(raw)))
-    if (
-        not row
-        or row.expires_at.replace(tzinfo=row.expires_at.tzinfo or utcnow().tzinfo) <= utcnow()
-    ):
+    if not row or row.status == "cancelled" or is_expired(row):
         return None
     return row
 
@@ -84,10 +98,38 @@ def submit(
     return row
 
 
-def statement_view(row: WitnessInvite) -> dict:
+def cancel_invite(db: Session, row: WitnessInvite, citizen: CitizenUser) -> WitnessInvite:
+    """The report owner may withdraw an unused invitation; the token stops working at once."""
+    if row.invited_by_citizen_id != citizen.id:
+        raise PermissionError("Only the person who sent this invitation can cancel it")
+    if row.status != "invited":
+        raise ValueError("Only an unused invitation can be cancelled")
+    row.status = "cancelled"
+    append_audit(db, "witness.invitation_cancelled", row.id, citizen.id)
+    db.commit()
+    return row
+
+
+def status_view(row: WitnessInvite) -> dict:
+    """Citizen-facing view: invitation progress only, never the witness's own statement."""
     return {
         "id": row.id,
-        "status": row.status,
+        "status": effective_status(row),
+        "label": decrypt_identity(row.label_encrypted) if row.label_encrypted else None,
+        "relationship": (
+            decrypt_identity(row.relationship_encrypted) if row.relationship_encrypted else None
+        ),
+        "created_at": row.created_at,
+        "expires_at": row.expires_at,
+        "submitted_at": row.submitted_at,
+    }
+
+
+def statement_view(row: WitnessInvite) -> dict:
+    """Reviewer/officer view. Contact details are excluded; they need a consented reveal."""
+    return {
+        "id": row.id,
+        "status": effective_status(row),
         "label": decrypt_identity(row.label_encrypted) if row.label_encrypted else None,
         "relationship": (
             decrypt_identity(row.relationship_encrypted) if row.relationship_encrypted else None

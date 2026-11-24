@@ -427,6 +427,12 @@ class AbusePrediction(Base):
 
 class FalseReportFinding(Base):
     __tablename__ = "false_report_findings"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('active','overturned')", name="ck_false_report_findings_status"
+        ),
+        Index("ix_false_report_findings_citizen_status", "citizen_id", "status"),
+    )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     case_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("cases.id"), unique=True, nullable=False
@@ -441,6 +447,43 @@ class FalseReportFinding(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=now, nullable=False, index=True
     )
+    # Overturned findings are kept for the audit trail but no longer count toward suspension.
+    status: Mapped[str] = mapped_column(
+        String(20), default="active", server_default="active", nullable=False
+    )
+    overturned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    overturned_by_staff_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("staff_users.id")
+    )
+    overturn_reason: Mapped[str | None] = mapped_column(String(800))
+
+
+class FalseReportAppeal(Base):
+    __tablename__ = "false_report_appeals"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending','upheld','overturned')", name="ck_false_report_appeals_status"
+        ),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    finding_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("false_report_findings.id"), unique=True, nullable=False
+    )
+    citizen_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("citizen_users.id"), index=True, nullable=False
+    )
+    statement_encrypted: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(20), default="pending", server_default="pending", nullable=False
+    )
+    submitted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now, nullable=False
+    )
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_by_staff_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("staff_users.id")
+    )
+    decision_reason: Mapped[str | None] = mapped_column(String(800))
 
 
 class WitnessInvite(Base):

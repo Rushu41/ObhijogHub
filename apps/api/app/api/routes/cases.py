@@ -3,10 +3,11 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.api.deps import DB, require_case
 from app.core.config import settings
+from app.core.security import utcnow
 from app.models import CaseEvent, CaseMessage, ConsentRecord, Notification
 from app.schemas import (
     CaseCreate,
@@ -23,6 +24,7 @@ from app.schemas import (
 from app.services.cases import create_anonymous
 from app.services.consent import grant, revoke
 from app.services.drafts import approve_draft, latest_draft
+from app.services.enforcement import appeal_status, submit_appeal
 from app.services.identity import begin_otp, upgrade, verify_otp
 from app.services.report_pack import build_report_pack
 from app.services.workflow import raise_severity, reopen, send_message
@@ -32,6 +34,14 @@ router = APIRouter(prefix="/cases", tags=["cases"])
 
 class CaseText(CaseCredentials):
     body: str = Field(min_length=1, max_length=3000)
+
+
+class NotificationsRead(CaseCredentials):
+    notification_ids: list[str] | None = Field(default=None, max_length=100)
+
+
+class FalseReportAppealIn(CaseCredentials):
+    statement: str = Field(min_length=50, max_length=3000)
 
 
 class ReopenRequest(CaseCredentials):
@@ -181,6 +191,38 @@ def victim_notifications(
             for item in items
         ]
     }
+
+
+@router.post("/notifications/read")
+def mark_notifications_read(payload: NotificationsRead, db: DB):
+    """Mark the victim's notifications read; repeating the call changes nothing further."""
+    case = require_case(db, payload)
+    query = update(Notification).where(
+        Notification.case_id == case.id,
+        Notification.recipient_role == "victim",
+        Notification.read_at.is_(None),
+    )
+    if payload.notification_ids is not None:
+        query = query.where(Notification.id.in_(payload.notification_ids))
+    result = db.execute(query.values(read_at=utcnow()))
+    db.commit()
+    return {"marked_read": result.rowcount or 0}
+
+
+@router.post("/false-report/appeal", status_code=201)
+def false_report_appeal(payload: FalseReportAppealIn, db: DB):
+    """Case credentials, not a citizen session, so a suspended account can still appeal."""
+    case = require_case(db, payload)
+    try:
+        appeal = submit_appeal(db, case, payload.statement)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {"appeal_id": appeal.id, "status": appeal.status}
+
+
+@router.post("/false-report/status")
+def false_report_status(payload: CaseCredentials, db: DB):
+    return appeal_status(db, require_case(db, payload))
 
 
 @router.post("/reopen")
