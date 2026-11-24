@@ -5,6 +5,8 @@ import os
 import re
 import secrets
 import shutil
+from dataclasses import dataclass
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 
@@ -24,6 +26,13 @@ ALLOWED = {
     "image/jpeg": b"\xff\xd8\xff",
     "application/pdf": b"%PDF-",
 }
+
+
+@dataclass(frozen=True)
+class IdentityExtraction:
+    nid: str | None
+    full_name: str | None
+    date_of_birth: str | None
 
 
 def _path(key: str) -> Path:
@@ -50,6 +59,10 @@ def _database_storage() -> bool:
     mode = settings().identity_document_storage_mode.strip().lower()
     if mode not in {"file", "database"}:
         raise RuntimeError("IDENTITY_DOCUMENT_STORAGE_MODE must be file or database")
+    # Vercel's bundled application directory is read-only. Identity documents
+    # must use the encrypted database column even if an old env value says file.
+    if os.getenv("VERCEL") == "1":
+        return True
     return mode == "database"
 
 
@@ -61,6 +74,52 @@ def _nid_candidates(text: str) -> list[str]:
         if len(digits) in (10, 13, 17) and digits not in found:
             found.append(digits)
     return found
+
+
+def _identity_from_text(text: str) -> IdentityExtraction:
+    translated = text.translate(str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789"))
+    full_name = None
+    name_match = re.search(
+        r"(?im)^\s*(?:name|নাম)\s*[:：-]\s*([^\r\n]{2,200})$",
+        translated,
+    )
+    if name_match:
+        candidate = re.sub(r"\s+", " ", name_match.group(1)).strip(" .,-")
+        if candidate and not re.search(
+            r"(?i)\b(?:father|mother|husband|wife|date of birth|dob|nid|id no)\b|(?:পিতা|মাতা|জন্ম)",
+            candidate,
+        ):
+            full_name = candidate[:200]
+
+    date_of_birth = None
+    date_match = re.search(
+        r"(?i)(?:date\s+of\s+birth|d\.?o\.?b\.?|জন্ম\s*তারিখ)\s*[:：-]?\s*"
+        r"(\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{4}[./-]\d{1,2}[./-]\d{1,2}|"
+        r"\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4})",
+        translated,
+    )
+    if date_match:
+        raw = re.sub(r"\s+", " ", date_match.group(1)).strip()
+        for date_format in (
+            "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y",
+            "%Y/%m/%d", "%Y-%m-%d", "%Y.%m.%d",
+            "%d %b %Y", "%d %B %Y",
+        ):
+            try:
+                # This is a date-only civil value; timezone conversion is intentionally inapplicable.
+                date_of_birth = datetime.strptime(  # noqa: DTZ007
+                    raw.title(), date_format
+                ).date().isoformat()
+                break
+            except ValueError:
+                continue
+
+    candidates = _nid_candidates(translated)
+    return IdentityExtraction(
+        nid=candidates[0] if candidates else None,
+        full_name=full_name,
+        date_of_birth=date_of_birth,
+    )
 
 
 def _tesseract_text(image: Image.Image) -> str:
@@ -79,7 +138,7 @@ def _tesseract_text(image: Image.Image) -> str:
     return pytesseract.image_to_string(image.convert("RGB"), config="--psm 6")
 
 
-def extract_nid(content: bytes, media_type: str) -> str | None:
+def extract_identity(content: bytes, media_type: str) -> IdentityExtraction:
     if media_type not in ALLOWED or not content.startswith(ALLOWED[media_type]):
         raise ValueError("Upload a valid PNG, JPEG, or PDF")
     if not content or len(content) > MAX_NID_SIZE:
@@ -113,8 +172,12 @@ def extract_nid(content: bytes, media_type: str) -> str | None:
                 text = _tesseract_text(image)
         except (UnidentifiedImageError, OSError) as exc:
             raise ValueError("The image could not be read") from exc
-    candidates = _nid_candidates(text)
-    return candidates[0] if candidates else None
+    return _identity_from_text(text)
+
+
+def extract_nid(content: bytes, media_type: str) -> str | None:
+    """Compatibility helper for callers that only need the NID candidate."""
+    return extract_identity(content, media_type).nid
 
 
 def store_pending(
@@ -123,10 +186,11 @@ def store_pending(
     filename: str,
     media_type: str,
     content: bytes,
-) -> tuple[CitizenIdentityDocument, str | None]:
+) -> tuple[CitizenIdentityDocument, IdentityExtraction]:
     if citizen.onboarding_completed_at:
         raise ValueError("Onboarding is already complete")
-    candidate = extract_nid(content, media_type)
+    extraction = extract_identity(content, media_type)
+    candidate = extraction.nid
     existing = db.scalar(
         select(CitizenIdentityDocument).where(CitizenIdentityDocument.citizen_id == citizen.id)
     )
@@ -157,7 +221,7 @@ def store_pending(
         db.flush()
         append_audit(db, "citizen.nid_ocr_completed", row.id, citizen.id)
         db.commit()
-        return row, candidate
+        return row, extraction
     except Exception:
         db.rollback()
         if path is not None:

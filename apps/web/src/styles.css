@@ -36,6 +36,7 @@ button:disabled{cursor:not-allowed}
 .policy-note,.privacy-callout{margin-top:24px;padding:15px 17px;background:#edf5f3;border-left:3px solid #087376;border-radius:5px;color:#426669;font-size:.82rem;line-height:1.65}
 .privacy-callout{display:flex;flex-direction:column;gap:7px;margin:0 0 20px}
 .privacy-callout span{font-size:.76rem;color:#5c7777}
+.onboarding-group{display:flex;flex-direction:column;border:0;border-top:1px solid #dbe9e7;margin:22px 0 0;padding:18px 0 0;min-width:0}.onboarding-group legend{padding:0 10px 0 0;color:#087376;font-size:.76rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase}.onboarding-group.manual-group{margin-top:30px}
 .success-note{padding:18px;background:#def1e9;border-left:3px solid #197b63;border-radius:7px;font-weight:800}
 .danger-zone{background:#fff7f5;border:1px solid #efd2cd;border-radius:12px;padding:20px;margin-top:25px}
 .danger-zone h3{color:#7e2925}
