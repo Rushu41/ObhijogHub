@@ -47,3 +47,30 @@ button:disabled{cursor:not-allowed}
 .witness-token strong{font-family:"Segoe UI",sans-serif;font-size:.86rem;letter-spacing:.01em}
 @media(max-width:850px){.citizen-chip{order:2;margin-left:auto;max-width:145px}.language{order:2}.header nav{order:3;overflow-x:auto;justify-content:flex-start}.header nav button{white-space:nowrap;flex:none}}
 .password-field{position:relative}.password-field input{padding-right:128px}.password-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#087376;font:inherit;font-size:.72rem;font-weight:800;padding:7px;cursor:pointer}.password-toggle:focus-visible{outline:2px solid #087376;outline-offset:2px}
+
+/* Citizen journeys */
+.scene-stage { position: absolute; inset: 0; }
+.report-guide { max-width: 55rem; margin: 2.5rem 0; }
+.report-guide h2, .workspace-section h3 { text-wrap: balance; }
+.report-guide p, .workspace-section p { line-height: 1.65; overflow-wrap: anywhere; }
+.workspace-section, .work-panel, .case-detail, .support-grid > * { min-width: 0; }
+.message-list li, .evidence-list li { overflow-wrap: anywhere; }
+.page-buttons { display: flex; gap: .75rem; flex-wrap: wrap; }
+.workspace-section button { margin-block: .35rem; }
+.workspace-section form > button { align-self: flex-start; }
+.loading-line { padding: .8rem 1rem; border-inline-start: 3px solid currentColor; background: var(--mist, #f2fbfa); }
+.work-panel .error { overflow-wrap: anywhere; }
+.work-panel :user-invalid { outline: 2px solid var(--danger, #a92f49); }
+.work-panel form .check input { flex-shrink: 0; }
+@media (max-width: 480px) {
+  .workspace-section form > button, .work-panel .form-submit { width: 100%; }
+  .header nav { flex-wrap: wrap; overflow: visible; }
+  .header nav button, .language { min-height: 44px; }
+  .case-detail dl { flex-wrap: wrap; }
+}
+
+.case-links { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: .5rem; margin: 1rem 0; }
+.case-links a { display: inline-flex; align-items: center; min-height: 44px; padding: .4rem .85rem; color: var(--primary-deep); background: var(--mist); border: 1px solid var(--line); border-radius: .6rem; text-decoration: none; }
+.case-links a:hover { text-decoration: underline; }
+.workspace-section h3 { scroll-margin-top: 1rem; }
+.loading-line::after { content: ""; display: block; width: min(70%, 18rem); height: .45rem; margin-top: .45rem; border-radius: .25rem; background: var(--line); }
