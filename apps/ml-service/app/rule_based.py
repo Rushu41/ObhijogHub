@@ -1,7 +1,8 @@
 """Development heuristics only; scores are uncalibrated and not a release-quality model."""
 
 import re
-from datetime import datetime, timezone
+import unicodedata
+from datetime import UTC, datetime
 
 from app.schemas import Suggestion, TextOutput
 
@@ -20,16 +21,25 @@ PHONE = re.compile(r"(?<!\d)(?:\+?88)?01[3-9]\d{8}(?!\d)")
 EMAIL = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.IGNORECASE)
 NID_LIKE = re.compile(r"(?<!\d)\d{10,17}(?!\d)")
 MONEY = re.compile(r"\b(?:money|pay|send cash|bikash|bkash)\b|টাকা|বিকাশ", re.IGNORECASE)
+LABELS = frozenset(PATTERNS) | {"doxxing", "sextortion"}
 EXPOSE = re.compile(r"\b(?:expose|leak|publish)\b|ফাঁস|ছড়িয়ে", re.IGNORECASE)
 
 
+def _normalise(value: str) -> str:
+    # Bangla letters such as "য়" have precomposed and decomposed encodings; NFC makes the
+    # text and the patterns use the same form so keyboard differences don't hide a match.
+    return unicodedata.normalize("NFC", value)
+
+
 def analyze(text: str, reference: str) -> TextOutput:
+    text = _normalise(text)
     lowered = text.lower()
     labels: set[str] = set()
     signals: set[str] = set()
     for label, patterns in PATTERNS.items():
         if any(
-            re.search(pattern, lowered, flags=re.IGNORECASE) for pattern in patterns
+            re.search(_normalise(pattern), lowered, flags=re.IGNORECASE)
+            for pattern in patterns
         ):
             labels.add(label)
     if PHONE.search(text) or EMAIL.search(text) or NID_LIKE.search(text):
@@ -40,7 +50,7 @@ def analyze(text: str, reference: str) -> TextOutput:
         signals.add("possible_sextortion_pattern")
     if "threats" in labels:
         signals.add("possible_threat")
-    timestamp = datetime.now(timezone.utc)
+    timestamp = datetime.now(UTC)
     suggestions = [
         Suggestion(
             label=label,
