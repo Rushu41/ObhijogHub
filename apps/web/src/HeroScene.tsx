@@ -165,15 +165,13 @@ export default function HeroScene() {
     const pointerLeave = () => { pointerX = 0; pointerY = 0 }
     host.addEventListener('pointermove', pointerMove)
     host.addEventListener('pointerleave', pointerLeave)
-    let visible = true
-    const visibility = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting })
-    visibility.observe(host)
+    let visible = false
+    let contextLost = false
     let frame = 0
-    const clock = new THREE.Clock()
+    const started = performance.now()
     const animate = () => {
       frame = requestAnimationFrame(animate)
-      if (!visible || document.hidden || reducedMotion.matches) return
-      const elapsed = clock.getElapsedTime()
+      const elapsed = (performance.now() - started) / 1000
       assembly.rotation.y += (Math.sin(elapsed * 0.55) * 0.16 + pointerX - assembly.rotation.y) * 0.035
       assembly.rotation.x += (-pointerY - assembly.rotation.x) * 0.035
       assembly.position.y = Math.sin(elapsed * 1.05) * 0.07
@@ -189,8 +187,17 @@ export default function HeroScene() {
       })
       renderer.render(scene, camera)
     }
-    animate()
-    const motionChange = () => resize()
+    const motionChange = () => {
+      cancelAnimationFrame(frame)
+      if (visible && !contextLost && !document.hidden && !reducedMotion.matches) animate()
+    }
+    const visibility = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; motionChange() })
+    visibility.observe(host)
+    const lost = () => { contextLost = true; setReady(false); motionChange() }
+    const restored = () => { contextLost = false; setReady(true); resize(); motionChange() }
+    renderer.domElement.addEventListener('webglcontextlost', lost)
+    renderer.domElement.addEventListener('webglcontextrestored', restored)
+    document.addEventListener('visibilitychange', motionChange)
     reducedMotion.addEventListener('change', motionChange)
     return () => {
       cancelAnimationFrame(frame)
@@ -215,6 +222,9 @@ export default function HeroScene() {
       shardBlue.dispose()
       dotGeometry.dispose()
       dotMaterial.dispose()
+      renderer.domElement.removeEventListener('webglcontextlost', lost)
+      renderer.domElement.removeEventListener('webglcontextrestored', restored)
+      document.removeEventListener('visibilitychange', motionChange)
       renderer.dispose()
       renderer.domElement.remove()
     }

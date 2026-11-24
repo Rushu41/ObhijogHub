@@ -1,55 +1,112 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
-import { post } from './api'
-import { copy, type Lang } from './locales'
+import ErrorBoundary from './ErrorBoundary'
+import { Form, useFeedbackError } from './Feedback'
+import type { Created, Case, Staff, Credentials } from './api'
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
+import { caseActions, citizenApi, onSessionExpired, post } from './api'
+import { safetySignals, copy, dateTime, eventText, statusLabel, ui, type Lang } from './locales'
 import CaseWorkspace from './CaseWorkspace'
-import ReviewerWorkspace from './ReviewerWorkspace'
 import SupportDirectory from './SupportDirectory'
-import AdminWorkspace from './AdminWorkspace'
-import PoliceWorkspace from './PoliceWorkspace'
-import CitizenAuth, { type CitizenSession } from './CitizenAuth'
+import CitizenAuth from './CitizenAuth'
+import type { CitizenSession } from './api'
 import CitizenOnboarding from './CitizenOnboarding'
 import WitnessPortal from './WitnessPortal'
 import PasswordInput from './PasswordInput'
 
+const ReviewerWorkspace = lazy(() => import('./ReviewerWorkspace'))
+const PoliceWorkspace = lazy(() => import('./PoliceWorkspace'))
+const AdminWorkspace = lazy(() => import('./AdminWorkspace'))
 const HeroScene = lazy(() => import('./HeroScene'))
 
 type View = 'home' | 'citizen' | 'onboarding' | 'report' | 'created' | 'track' | 'witness' | 'staff'
-type Created = { complaint_id: string; passphrase: string; warning: string }
-type Case = {
-  complaint_id: string; title: string; description: string; status: string
-  severity: string; privacy_level: number; created_at: string
-  assigned_officer_id: string | null
-  events: { status: string; at: string; reason: string }[]
-}
-type Staff = { token: string; role: string; expires_in_seconds: number }
-type Credentials = { complaint_id: string; passphrase: string }
 
-function date(value: string, lang: Lang) {
-  return new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : 'en-BD', {
-    timeZone: 'Asia/Dhaka', dateStyle: 'medium', timeStyle: 'short',
-  }).format(new Date(value))
+function Shield() {
+  return <div className="hero-scene"><div className="scene-fallback"><div className="scene-fallback-shield"><span>✓</span></div></div></div>
+}
+
+function HeroArt() {
+  const host = useRef<HTMLDivElement>(null)
+  const [animate, setAnimate] = useState(false)
+  useEffect(() => {
+    const target = host.current
+    if (!target || !('IntersectionObserver' in window)) return
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let entered = false
+    const update = () => setAnimate(entered && !motion.matches)
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { entered = true; update(); observer.disconnect() }
+    })
+    observer.observe(target)
+    motion.addEventListener('change', update)
+    return () => { observer.disconnect(); motion.removeEventListener('change', update) }
+  }, [])
+  return <div ref={host} className="scene-stage">{animate ? <ErrorBoundary fallback={<Shield />}><Suspense fallback={<Shield />}><HeroScene /></Suspense></ErrorBoundary> : <Shield />}</div>
 }
 
 export default function App() {
   const [lang, setLang] = useState<Lang>('bn')
-  const [view, setView] = useState<View>('home')
+  const [view, setView] = useState<View>(() => {
+    const route = window.location.hash.slice(1)
+    if (route === 'report') return 'citizen'
+    return route === 'track' || route === 'witness' || route === 'staff' ? route : 'home'
+  })
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useFeedbackError(lang)
   const [created, setCreated] = useState<Created | null>(null)
   const [tracked, setTracked] = useState<Case | null>(null)
   const [credentials, setCredentials] = useState<Credentials | null>(null)
   const [staff, setStaff] = useState<Staff | null>(null)
   const [citizen, setCitizen] = useState<CitizenSession | null>(null)
+  const [savedPass, setSavedPass] = useState(false)
+  const [expired, setExpired] = useState(false)
+  const generation = useRef(0)
+  const heading = useRef<HTMLElement>(null)
+  const renderGeneration = generation.current
   const t = copy[lang]
 
   useEffect(() => {
-    const viewName = view === 'home' ? t.name : view === 'witness' ? (lang === 'bn' ? 'সাক্ষীর বক্তব্য' : 'Witness statement') : view === 'staff' ? t.staff : view === 'track' ? t.track : t.report
+    if (tracked?.complaint_id) document.getElementById('tracked-title')?.focus({ preventScroll: true })
+  }, [tracked?.complaint_id])
+
+  const previousView = useRef(view)
+  useEffect(() => {
+    if (previousView.current !== view) heading.current?.focus({ preventScroll: true })
+    previousView.current = view
+  }, [view])
+
+  useEffect(() => {
+    function endSession(token: string) {
+      if (token === citizen?.token) {
+        generation.current++
+        setCitizen(null)
+        setExpired(true)
+        setView(current => current === 'report' || current === 'onboarding' ? 'citizen' : current)
+      }
+      if (token === staff?.token) { setStaff(null); setExpired(true) }
+    }
+    return onSessionExpired(endSession)
+  }, [citizen?.token, staff?.token])
+
+  const citizenToken = citizen?.token
+  const citizenLifetime = citizen?.expires_in_seconds
+  useEffect(() => {
+    if (!citizenToken || !citizenLifetime) return
+    const timer = window.setTimeout(() => {
+      generation.current++
+      setCitizen(null); setExpired(true)
+      setView(current => current === 'report' || current === 'onboarding' ? 'citizen' : current)
+    }, citizenLifetime * 1000)
+    return () => window.clearTimeout(timer)
+  }, [citizenToken, citizenLifetime])
+
+
+  useEffect(() => {
+    const viewName = view === 'home' ? t.name : view === 'witness' ? (ui[lang].witnessTitle) : view === 'staff' ? t.staff : view === 'track' ? t.track : t.report
     document.title = `${viewName} · ${t.name}`
-    document.documentElement.lang = lang === 'bn' ? 'bn' : 'en'
+    document.documentElement.lang = lang
   }, [lang, t, view])
 
   useEffect(() => {
-    if (view !== 'home' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (view !== 'home' || !('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     document.documentElement.classList.add('motion-ready')
     let observer: IntersectionObserver | undefined
     const frame = window.requestAnimationFrame(() => {
@@ -70,14 +127,48 @@ export default function App() {
     }
   }, [view])
 
-  function navigate(next: View) {
+  function navigate(next: View, updateHistory = true) {
+    if (busy) return
+    if (view === 'created' && !savedPass && !window.confirm(t.passWarning)) {
+      if (!updateHistory) window.history.pushState(null, '', '#report')
+      return
+    }
+    generation.current++
+    setExpired(false)
     setError('')
     setTracked(null)
     setCredentials(null)
     if (view === 'created') setCreated(null)
+    if (updateHistory) {
+      const route = ['citizen', 'onboarding', 'created'].includes(next) ? 'report' : next
+      if (window.location.hash !== '#' + route) window.history.pushState(null, '', '#' + route)
+    }
     setView(next)
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
+
+  useEffect(() => {
+    function followLocation() {
+      const hash = window.location.hash.slice(1)
+      if (hash === 'support') {
+        if (view !== 'home') navigate('home', false)
+        requestAnimationFrame(() => document.getElementById('support')?.scrollIntoView())
+        return
+      }
+      if (hash === 'main') return
+      if (hash === 'report') navigate(!citizen ? 'citizen' : citizen.onboarding_required ? 'onboarding' : 'report', false)
+      else navigate(hash === 'track' || hash === 'staff' || hash === 'witness' ? hash : 'home', false)
+    }
+    window.addEventListener('popstate', followLocation)
+    return () => window.removeEventListener('popstate', followLocation)
+  })
+
+  useEffect(() => {
+    if (view !== 'created' || savedPass) return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [view, savedPass])
 
   function startReport() {
     if (!citizen) navigate('citizen')
@@ -90,37 +181,42 @@ export default function App() {
     const form = new FormData(event.currentTarget)
     setBusy(true); setError('')
     try {
-      if (!citizen) throw new Error(lang === 'bn' ? 'প্রথমে নাগরিক অ্যাকাউন্টে প্রবেশ করুন।' : 'Sign in to your citizen account first.')
-      const data = await post<Created>('/citizens/cases', {
+      if (!citizen) throw new Error(ui[lang].signInFirst)
+      const data = await citizenApi.report({
         title: String(form.get('title')).trim(),
         description: String(form.get('description')).trim(),
         targeted_person: form.get('targeted_person') === 'on',
-        safety_signals: form.getAll('safety_signals'),
+        safety_signals: form.getAll('safety_signals').map(String),
       }, citizen.token)
+      setSavedPass(false)
       setCreated(data)
       setView('created')
       window.scrollTo({ top: 0 })
-    } catch (cause) { setError(cause instanceof Error ? cause.message : t.error) }
+    } catch (cause) { setError(cause) }
     finally { setBusy(false) }
   }
 
   async function trackCase(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    setBusy(true); setError(''); setTracked(null)
+    generation.current++
+    setBusy(true); setError(''); setTracked(null); setCredentials(null)
     try {
       const nextCredentials = {
         complaint_id: String(form.get('complaint_id')).trim().toUpperCase(),
         passphrase: String(form.get('passphrase')).trim(),
       }
-      setTracked(await post<Case>('/cases/track', nextCredentials))
+      setTracked(await caseActions.track(nextCredentials))
       setCredentials(nextCredentials)
-    } catch (cause) { setError(cause instanceof Error ? cause.message : t.error) }
+    } catch (cause) { setError(cause) }
     finally { setBusy(false) }
   }
 
   async function refreshTracked() {
-    if (credentials) setTracked(await post<Case>('/cases/track', credentials))
+    if (!credentials) return
+    const current = generation.current
+    const data = await caseActions.track(credentials)
+    if (generation.current === current) setTracked(data)
   }
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
@@ -128,128 +224,144 @@ export default function App() {
     const form = new FormData(event.currentTarget)
     setBusy(true); setError('')
     try {
+      setExpired(false)
+      setError('')
       setStaff(await post<Staff>('/staff/login', {
         email: String(form.get('email')).trim(), password: String(form.get('password')),
         totp_code: String(form.get('code')).trim(),
       }))
-    } catch (cause) { setError(cause instanceof Error ? cause.message : t.error) }
+    } catch (cause) { setError(cause) }
     finally { setBusy(false) }
   }
 
   async function signOut() {
-    if (staff) await post('/staff/logout', {}, staff.token).catch(() => undefined)
-    setStaff(null)
+    if (!staff) return
+    setBusy(true)
+    try { await post('/staff/logout', {}, staff.token); setStaff(null) }
+    catch (cause) { setError(cause) }
+    finally { setBusy(false) }
   }
 
   async function citizenSignOut() {
-    if (citizen) await post('/citizens/logout', {}, citizen.token).catch(() => undefined)
-    setCitizen(null); navigate('home')
+    if (!citizen || busy) return
+    if (created && !savedPass && !window.confirm(t.passWarning)) return
+    setBusy(true)
+    try {
+      await citizenApi.signOut(citizen.token)
+      generation.current++
+      setCitizen(null); setTracked(null); setCreated(null); setCredentials(null)
+      setExpired(false); setError(''); setView('home'); window.history.replaceState(null, '', '#home')
+    } catch (cause) { setError(cause) }
+    finally { setBusy(false) }
   }
 
   return <div className="site">
-    <a className="skip" href="#main">{lang === 'bn' ? 'মূল অংশে যান' : 'Skip to content'}</a>
+    <a className="skip" href="#main" onClick={event => { event.preventDefault(); heading.current?.focus(); heading.current?.scrollIntoView() }}>{ui[lang].skip}</a>
     <header className="header">
-      <button className="brand" onClick={() => navigate('home')} aria-label={t.name}>
+      <button disabled={busy} className="brand" onClick={() => navigate('home')} aria-label={t.name}>
         <span className="mark" aria-hidden="true"><span /></span>
         <span><strong>{t.name}</strong><small>OBHIJUGHUB</small></span>
       </button>
-      <nav aria-label={lang === 'bn' ? 'প্রধান' : 'Main'}>
-        <button onClick={startReport} className={['citizen', 'onboarding', 'report'].includes(view) ? 'active' : ''}>{t.report}</button>
-        <button onClick={() => navigate('track')} className={view === 'track' ? 'active' : ''}>{t.track}</button>
-        <button onClick={() => navigate('witness')} className={view === 'witness' ? 'active' : ''}>{lang === 'bn' ? 'সাক্ষী' : 'Witness'}</button>
-        <button onClick={() => navigate('staff')} className={view === 'staff' ? 'active' : ''}>{t.staff}</button>
+      <nav aria-label={ui[lang].mainNav}>
+        <button disabled={busy} onClick={startReport} className={['citizen', 'onboarding', 'report'].includes(view) ? 'active' : ''}>{t.report}</button>
+        <button disabled={busy} onClick={() => navigate('track')} className={view === 'track' ? 'active' : ''}>{t.track}</button>
+        <button disabled={busy} onClick={() => navigate('witness')} className={view === 'witness' ? 'active' : ''}>{ui[lang].witness}</button>
+        <button disabled={busy} onClick={() => navigate('staff')} className={view === 'staff' ? 'active' : ''}>{t.staff}</button>
       </nav>
-      {citizen && <button className="citizen-chip" onClick={() => void citizenSignOut()} title={lang === 'bn' ? 'নাগরিক অ্যাকাউন্ট থেকে প্রস্থান' : 'Sign out of citizen account'}>{citizen.email}<span>×</span></button>}
+      {citizen && <button disabled={busy} className="citizen-chip" onClick={() => void citizenSignOut()} title={ui[lang].citizenLogout}>{citizen.email}<span>×</span></button>}
       <button className="language" onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}>{t.switchLang}</button>
     </header>
 
+    {error && !['report', 'track'].includes(view) && !(view === 'staff' && !staff) && <p role="alert" className="error">{error}</p>}
     <div className="prototype"><span className="dot" />{t.prototype}</div>
-    <main id="main" className="main">
+    <main id="main" className="main" ref={heading} tabIndex={-1}>
+      {expired && <p className="warning" role="alert">{ui[lang].expired}</p>}
       {view === 'home' && <>
         <section className="hero">
           <div className="hero-copy">
-            <span className="eyebrow">{lang === 'bn' ? 'নিরাপদে শুরু করুন' : 'A safer first step'}</span>
             <h1>{t.intro}</h1>
             <p>{t.introBody}</p>
             <div className="hero-actions"><button className="primary" onClick={startReport}>{t.report}<span aria-hidden="true">↗</span></button><button className="secondary" onClick={() => navigate('track')}>{t.track}</button></div>
-            <ul className="hero-trust" aria-label={lang === 'bn' ? 'গোপনীয়তা নীতি' : 'Privacy principles'}>
-              <li>{lang === 'bn' ? 'এনক্রিপ্টেড পরিচয়' : 'Encrypted identity'}</li>
-              <li>{lang === 'bn' ? 'মানব পর্যালোচনা' : 'Human reviewed'}</li>
-              <li>{lang === 'bn' ? 'সম্মতি-নির্ভর' : 'Consent led'}</li>
-            </ul>
+            <a className="hero-support" href="#support">{ui[lang].resources}</a>
           </div>
           <div className="hero-art" aria-hidden="true">
-            <Suspense fallback={<div className="hero-scene"><div className="scene-fallback"><div className="scene-fallback-shield"><span>✓</span></div></div></div>}><HeroScene /></Suspense>
-            <div className="art-label">{lang === 'bn' ? 'আপনার পরিচয় · আপনার নিয়ন্ত্রণ' : 'Your identity · your control'}</div>
+            <HeroArt />
           </div>
         </section>
-        <section className="levels" aria-label={lang === 'bn' ? 'গোপনীয়তার স্তর' : 'Privacy levels'}>
-          <article data-reveal><span className="level-no">01</span><h2>{t.anonymous}</h2><p>{t.anonymousText}</p></article>
-          <article data-reveal><span className="level-no">02</span><h2>{t.confidential}</h2><p>{t.confidentialText}</p></article>
-          <article data-reveal><span className="level-no">03</span><h2>{t.verified}</h2><p>{t.verifiedText}</p></article>
+        <section className="levels" aria-label={ui[lang].privacyLevels}>
+          <article data-reveal><h2>{t.anonymous}</h2><p>{t.anonymousText}</p></article>
+          <article data-reveal><h2>{t.confidential}</h2><p>{t.confidentialText}</p></article>
+          <article data-reveal><h2>{t.verified}</h2><p>{t.verifiedText}</p></article>
         </section>
+        <section className="report-guide"><h2>{ui[lang].how}</h2><p>{ui[lang].steps}</p></section>
         <SupportDirectory lang={lang} />
       </>}
 
-      {view === 'citizen' && <CitizenAuth lang={lang} onAuthenticated={session => { setCitizen(session); setView(session.onboarding_required ? 'onboarding' : 'report') }} />}
+      {view === 'citizen' && <CitizenAuth lang={lang} onAuthenticated={session => { if (renderGeneration !== generation.current) return; setExpired(false); setCitizen(session); setView(session.onboarding_required ? 'onboarding' : 'report') }} />}
 
-      {view === 'onboarding' && citizen && <CitizenOnboarding lang={lang} session={citizen} onComplete={() => { setCitizen({ ...citizen, onboarding_required: false }); setView('report') }} />}
+      {view === 'onboarding' && citizen && <CitizenOnboarding lang={lang} session={citizen} onComplete={() => { if (renderGeneration !== generation.current) return; setCitizen({ ...citizen, onboarding_required: false }); setView('report') }} />}
 
       {view === 'witness' && <WitnessPortal lang={lang} />}
 
       {view === 'report' && <section className="work-panel">
         <div className="panel-heading"><span className="eyebrow">{t.anonymous}</span><h1>{t.report}</h1><p>{t.anonymousText}</p></div>
-        <form onSubmit={createCase} autoComplete="off" noValidate>
+        <Form lang={lang} onSubmit={createCase} autoComplete="off">
           <label htmlFor="title">{t.title}<small>{t.titleHint}</small></label>
           <input id="title" name="title" required minLength={4} maxLength={180} />
           <label htmlFor="description">{t.description}<small>{t.descriptionHint}</small></label>
           <textarea className="resize-none" id="description" name="description" required minLength={20} maxLength={5000} rows={7} />
-          <fieldset className="signals"><legend>{lang === 'bn' ? 'তাৎক্ষণিক নিরাপত্তার বিষয় (যদি প্রযোজ্য হয়)' : 'Immediate safety concerns (if applicable)'}</legend>
-            {([['threat_to_life', 'প্রাণনাশের হুমকি', 'Threat to life'], ['sextortion', 'ছবি/ভিডিও দিয়ে ব্ল্যাকমেইল', 'Sextortion'], ['intimate_image', 'ব্যক্তিগত ছবি অপব্যবহার', 'Intimate-image abuse'], ['sexual_deepfake', 'যৌন ডিপফেক', 'Sexual deepfake'], ['under_18', 'লক্ষ্য ব্যক্তি ১৮ বছরের নিচে', 'Targeted person is under 18'], ['self_harm', 'নিজের ক্ষতির আশঙ্কা', 'Concern about self-harm']] as const).map(([value, bn, en]) => <label className="check" key={value}><input type="checkbox" name="safety_signals" value={value} /><span>{lang === 'bn' ? bn : en}</span></label>)}
-            <p className="signal-hint">{lang === 'bn' ? 'এই বিষয়গুলোর কোনোটি থাকলে ফর্ম শেষ করার আগে নিচের জরুরি সহায়তার তথ্য দেখুন।' : 'If any apply, review the immediate-help information below before finishing this form.'}</p>
+          <fieldset className="signals"><legend>{ui[lang].safetyConcerns}</legend>
+            {safetySignals.map(([value, bn, en]) => <label className="check" key={value}><input type="checkbox" name="safety_signals" value={value} /><span>{lang === 'bn' ? bn : en}</span></label>)}
+            <p className="signal-hint">{ui[lang].safetyHint}</p>
           </fieldset>
           <label className="check"><input type="checkbox" name="targeted_person" required /><span>{t.target}</span></label>
           {error && <p className="error" role="alert">{error}</p>}
           <button className="primary form-submit" disabled={busy}>{busy ? t.saving : t.submit}<span aria-hidden="true">↗</span></button>
-        </form>
+        </Form>
       </section>}
 
       {view === 'created' && created && <section className="work-panel success" aria-live="polite">
-        <span className="eyebrow">{lang === 'bn' ? 'প্রতিবেদন তৈরি হয়েছে' : 'Report created'}</span>
+        <span className="eyebrow">{ui[lang].created}</span>
         <h1>{t.saved}</h1>
         <div className="credential"><span>{t.caseId}</span><strong>{created.complaint_id}</strong></div>
         <div className="credential"><span>{t.passphrase}</span><strong className="passphrase">{created.passphrase}</strong></div>
         <p className="warning">{t.passWarning}</p>
-        <button className="secondary" onClick={() => navigate('track')}>{t.track}</button>
+        <label className="check"><input type="checkbox" checked={savedPass} onChange={e => setSavedPass(e.target.checked)} /><span>{ui[lang].savedPass}</span></label>
+        <button className="secondary" disabled={!savedPass} onClick={() => navigate('track')}>{t.track}</button>
       </section>}
 
       {view === 'track' && <section className="work-panel">
-        <div className="panel-heading"><span className="eyebrow">{t.privacy}</span><h1>{t.track}</h1><p>{t.passWarning}</p></div>
-        <form onSubmit={trackCase} autoComplete="off" noValidate>
+        <div className="panel-heading"><h1>{tracked ? ui[lang].caseActions : t.track}</h1>
+          {tracked ? <button className="secondary" onClick={() => {
+            generation.current++; setCredentials(null); setTracked(null); setError('')
+            requestAnimationFrame(() => document.getElementById('complaint_id')?.focus())
+          }}>{ui[lang].anotherCase}</button> : <p>{ui[lang].caseHelp}</p>}
+        </div>
+        {!tracked && <Form lang={lang} onSubmit={trackCase} autoComplete="off">
           <label htmlFor="complaint_id">{t.caseId}</label><input id="complaint_id" name="complaint_id" required />
-          <label htmlFor="passphrase">{t.passphrase}</label><PasswordInput id="passphrase" name="passphrase" required showLabel={lang === 'bn' ? 'পাসফ্রেজ দেখুন' : 'Show passphrase'} hideLabel={lang === 'bn' ? 'পাসফ্রেজ লুকান' : 'Hide passphrase'} />
+          <label htmlFor="passphrase">{t.passphrase}</label><PasswordInput id="passphrase" name="passphrase" required showLabel={ui[lang].showPhrase} hideLabel={ui[lang].hidePhrase} />
           {error && <p className="error" role="alert">{error}</p>}
           <button className="primary form-submit" disabled={busy}>{busy ? t.saving : t.lookup}<span aria-hidden="true">↗</span></button>
-        </form>
-        {tracked && <div className="case-detail" aria-live="polite">
-          <div className="case-head"><div><small>{tracked.complaint_id}</small><h2>{tracked.title}</h2></div><span className="status-chip">{tracked.status}</span></div>
-          <dl><div><dt>{t.severity}</dt><dd>{tracked.severity}</dd></div><div><dt>{t.privacy}</dt><dd>{tracked.privacy_level}</dd></div></dl>
+        </Form>}
+        {tracked && <div className="case-detail">
+          <div className="case-head"><div><small>{tracked.complaint_id}</small><h2 id="tracked-title" tabIndex={-1}>{tracked.title}</h2></div><span className="status-chip">{statusLabel(tracked.status, lang)}</span></div>
+          <dl><div><dt>{t.severity}</dt><dd>{statusLabel(tracked.severity, lang)}</dd></div><div><dt>{t.privacy}</dt><dd>{tracked.privacy_level}</dd></div></dl>
           <p>{tracked.description}</p><h3>{t.timeline}</h3>
-          <ol className="timeline">{tracked.events.map((event, i) => <li key={`${event.at}-${i}`}><strong>{event.status}</strong><time>{date(event.at, lang)}</time><p>{event.reason}</p></li>)}</ol>
-          {credentials && <CaseWorkspace lang={lang} credentials={credentials} privacyLevel={tracked.privacy_level} assignedOfficerId={tracked.assigned_officer_id} severity={tracked.severity} status={tracked.status} onCaseChanged={refreshTracked} citizenToken={citizen?.token || null} />}
+          <ol className="timeline">{tracked.events.map((event, i) => <li key={`${event.at}-${i}`}><strong>{statusLabel(event.status, lang)}</strong><time>{dateTime(event.at, lang)}</time><p>{eventText(event.reason, lang)}</p></li>)}</ol>
+          {credentials && <CaseWorkspace key={credentials.complaint_id} lang={lang} credentials={credentials} privacyLevel={tracked.privacy_level} assignedOfficerId={tracked.assigned_officer_id} severity={statusLabel(tracked.severity, lang)} status={statusLabel(tracked.status, lang)} onCaseChanged={refreshTracked} citizenToken={citizen?.token || null} />}
         </div>}
       </section>}
 
       {view === 'staff' && <section className="work-panel staff-panel">
         <div className="panel-heading"><span className="eyebrow">{t.staff}</span><h1>{staff ? t.staffShell : t.login}</h1><p>{staff ? t.staffShellText : t.prototype}</p></div>
-        {staff ? <div><div className="credential"><span>{t.staffShell}</span><strong>{staff.role}</strong></div><button className="secondary" onClick={signOut}>{t.logout}</button>{staff.role === 'administrator' && <AdminWorkspace lang={lang} staff={staff} />}{(staff.role === 'reviewer' || staff.role === 'administrator') && <ReviewerWorkspace lang={lang} staff={staff} />}{(staff.role === 'officer' || staff.role === 'supervisor') && <PoliceWorkspace lang={lang} staff={staff} />}</div> :
-          <form onSubmit={signIn} autoComplete="off" noValidate>
+        {staff ? <Suspense fallback={<p role="status">{ui[lang].loading}</p>}><div><div className="credential"><span>{t.staffShell}</span><strong>{staff.role}</strong></div><button disabled={busy} className="secondary" onClick={signOut}>{t.logout}</button>{staff.role === 'administrator' && <AdminWorkspace lang={lang} staff={staff} />}{(staff.role === 'reviewer' || staff.role === 'administrator') && <ReviewerWorkspace lang={lang} staff={staff} />}{(staff.role === 'officer' || staff.role === 'supervisor') && <PoliceWorkspace lang={lang} staff={staff} />}</div></Suspense> :
+          <Form lang={lang} onSubmit={signIn} autoComplete="off">
             <label htmlFor="email">{t.email}</label><input id="email" name="email" type="email" required autoComplete="username" />
-            <label htmlFor="password">{t.password}</label><PasswordInput id="password" name="password" required autoComplete="current-password" showLabel={lang === 'bn' ? 'পাসওয়ার্ড দেখুন' : 'Show password'} hideLabel={lang === 'bn' ? 'পাসওয়ার্ড লুকান' : 'Hide password'} />
+            <label htmlFor="password">{t.password}</label><PasswordInput id="password" name="password" required autoComplete="current-password" showLabel={ui[lang].showPassword} hideLabel={ui[lang].hidePassword} />
             <label htmlFor="code">{t.code}</label><input id="code" name="code" inputMode="numeric" pattern="[0-9]{6}" required />
             {error && <p className="error" role="alert">{error}</p>}
             <button className="primary form-submit" disabled={busy}>{busy ? t.saving : t.login}<span aria-hidden="true">↗</span></button>
-          </form>}
+          </Form>}
       </section>}
     </main>
 

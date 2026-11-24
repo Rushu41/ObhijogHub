@@ -321,3 +321,20 @@ footer { color: #6f728a; }
   .hero, .prototype, .help { border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
   .hero h1, .hero p, .hero .secondary, .art-label { color: CanvasText; }
 }
+
+:root {
+  --orbit: rgba(125, 237, 226, .38);
+  --orbit-secondary: rgba(78, 155, 255, .42);
+}
+.hero-support { display: inline-block; margin-top: 1.3rem; color: var(--aqua); text-underline-offset: .3em; }
+.hero-art::before { box-shadow: none; border: none; }
+.scene-fallback::before, .scene-fallback::after {
+  content: ""; position: absolute; width: 74%; aspect-ratio: 1.8;
+  border: 1px solid var(--orbit); border-radius: 50%; transform: rotate(-22deg);
+}
+.scene-fallback::after { width: 68%; transform: rotate(27deg); border-color: var(--orbit-secondary); }
+.scene-fallback-shield { position: relative; z-index: 1; }
+:lang(bn) .hero h1 { line-height: 1.2; letter-spacing: -.025em; }
+@media (prefers-reduced-motion: reduce) {
+  .support-grid article:hover { transform: none; }
+}

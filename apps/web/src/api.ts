@@ -1,41 +1,152 @@
+export type Created = { complaint_id: string; passphrase: string; warning: string }
+export type Case = {
+  complaint_id: string; title: string; description: string; status: string
+  severity: string; privacy_level: number; created_at: string
+  assigned_officer_id: string | null
+  events: { status: string; at: string; reason: string }[]
+}
+export type Staff = { token: string; role: string; expires_in_seconds: number }
+export type Credentials = { complaint_id: string; passphrase: string }
+export type CitizenSession = {
+  token: string
+  email: string
+  expires_in_seconds: number
+  onboarding_required: boolean
+}
+export type Extraction = {
+  document_id: string
+  extracted_nid: string | null
+  extracted_name: string | null
+  extracted_date_of_birth: string | null
+  ocr_status: string
+  warning: string
+}
+export type Entry = { code: string; name_en: string; name_bn: string; phone: string | null; url: string | null; source_url: string; last_verified_at: string }
+export type Invite = { status: string; complaint_id: string; case_title: string; expires_at: string }
+export type Message = { id: string; sender_role: string; body: string; at: string }
+export type Evidence = { evidence_id: string; filename: string; sha256: string; size: number; timestamp_status: string; integrity_failed: boolean }
+export type Draft = { version: number; text_bn: string; text_en: string; approved: boolean; disclaimer: string }
+export type Consent = { id: string; recipient_staff_id: string; fields: string; purpose: string; revoked: boolean }
+export type Witness = { id: string; status: string; label: string | null; relationship: string | null; expires_at: string; created_at: string; submitted_at: string | null }
+
 export const API = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
-type ApiErrorBody = {
-  detail?: string | { msg?: string }[]
-  message?: string
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) { super(message) }
 }
 
-async function errorMessage(response: Response): Promise<string> {
-  const data = await response.json().catch(() => ({})) as ApiErrorBody
-  if (typeof data.detail === 'string') return data.detail
-  if (Array.isArray(data.detail)) {
-    const messages = data.detail.map(item => item.msg).filter((message): message is string => Boolean(message))
-    if (messages.length) return messages.join(' ')
-  }
-  if (typeof data.message === 'string') return data.message
-  return `Request failed (${response.status})`
+const expiredListeners = new Set<(token: string) => void>()
+export function onSessionExpired(listener: (token: string) => void) {
+  expiredListeners.add(listener)
+  return () => { expiredListeners.delete(listener) }
 }
 
-export async function post<T>(path: string, body: unknown, token?: string): Promise<T> {
+async function request(path: string, body?: unknown, token?: string, signal?: AbortSignal) {
+  const headers = new Headers()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  const multipart = body instanceof FormData
+  if (body !== undefined && !multipart) headers.set('Content-Type', 'application/json')
   const response = await fetch(`${API}/api/v1${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify(body),
-    cache: 'no-store',
+    method: body === undefined ? 'GET' : 'POST', headers, signal, cache: 'no-store',
+    body: multipart ? body : JSON.stringify(body),
   })
   if (!response.ok) {
-    throw new Error(await errorMessage(response))
+    if (response.status === 401 && token) expiredListeners.forEach(listener => listener(token))
+    const data = await response.json().catch(() => ({}))
+    // FastAPI validation entries can contain the submitted input. Surface only the message.
+    const detail = Array.isArray(data.detail)
+      ? data.detail.map((item: { msg?: string }) => item.msg).filter(Boolean).join(' ')
+      : data.detail
+    throw new ApiError(response.status, typeof detail === 'string' ? detail : '')
   }
-  if (response.status === 204) return undefined as T
-  return response.json() as Promise<T>
+  return response
 }
 
-export async function get<T>(path: string, token: string): Promise<T> {
-  const response = await fetch(`${API}/api/v1${path}`, {
-    headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
-  })
-  if (!response.ok) {
-    throw new Error(await errorMessage(response))
-  }
-  return response.json() as Promise<T>
+export async function post<T>(path: string, body: unknown, token?: string, signal?: AbortSignal): Promise<T> {
+  const response = await request(path, body, token, signal)
+  return response.status === 204 ? undefined as T : response.json()
+}
+
+export async function get<T>(path: string, token?: string, signal?: AbortSignal): Promise<T> {
+  return (await request(path, undefined, token, signal)).json()
+}
+
+export async function downloadFile(path: string, credentials: Credentials, filename: string) {
+  const blob = await (await request(path, credentials)).blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+
+export type Notice = { id: string; text: string; at: string; read: boolean }
+export type Finding = {
+  finding: { status: string; created_at: string } | null
+  appeal: { status: string; submitted_at: string; decided_at: string | null } | null
+}
+export type Items<T> = { items: T[] }
+export function witnessPath(complaintId: string) {
+  return `/citizens/cases/${encodeURIComponent(complaintId)}/witnesses`
+}
+export const caseData = {
+  messages: (c: Credentials, offset: number, s?: AbortSignal) =>
+    post<Items<Message>>(`/cases/messages/list?offset=${offset}`, c, undefined, s),
+  notifications: (c: Credentials, offset: number, s?: AbortSignal) =>
+    post<Items<Notice>>(`/cases/notifications?offset=${offset}`, c, undefined, s),
+  evidence: (c: Credentials, s?: AbortSignal) => post<Items<Evidence>>('/evidence/certificate', c, undefined, s),
+  draft: async (c: Credentials, s?: AbortSignal) => {
+    try { return await post<Draft>('/cases/draft', c, undefined, s) }
+    catch (error) { if (error instanceof ApiError && error.status === 404) return null; throw error }
+  },
+  consents: (c: Credentials, s?: AbortSignal) => post<Items<Consent>>('/cases/consent/list', c, undefined, s),
+  finding: (c: Credentials, s?: AbortSignal) => post<Finding>('/cases/false-report/status', c, undefined, s),
+  witnesses: (id: string, token: string, s?: AbortSignal) => get<Items<Witness>>(witnessPath(id), token, s),
+}
+
+type ConfirmedProfile = {
+  document_id: string; confirmed_nid: string; full_name: string; phone: string
+  date_of_birth: string; district: string
+}
+type ReportInput = { title: string; description: string; targeted_person: boolean; safety_signals: string[] }
+export type InvitationToken = { id: string; witness_token: string }
+export const citizenApi = {
+  authenticate: (mode: 'register' | 'login', body: { email: string; password: string }) =>
+    post<CitizenSession>(`/citizens/${mode}`, body),
+  signOut: (token: string) => post<void>('/citizens/logout', {}, token),
+  extract: (document: FormData, token: string) => post<Extraction>('/citizens/onboarding/nid/extract', document, token),
+  confirm: (profile: ConfirmedProfile, token: string) => post('/citizens/onboarding/complete', profile, token),
+  report: (body: ReportInput, token: string) => post<Created>('/citizens/cases', body, token),
+  invite: (id: string, body: { label: string; relationship: string }, token: string) =>
+    post<InvitationToken>(witnessPath(id), body, token),
+  cancelInvite: (id: string, witnessId: string, token: string) =>
+    post<Witness>(`${witnessPath(id)}/${encodeURIComponent(witnessId)}/cancel`, {}, token),
+}
+
+export const publicApi = {
+  directory: (signal: AbortSignal) => get<Items<Entry>>('/support/directory', undefined, signal),
+  invitation: (token: string) => post<Invite>('/witness/invitation', { token }),
+  statement: (body: { token: string; statement: string; contact: string; contact_consent: boolean; truth_attested: boolean }) =>
+    post('/witness/statement', body),
+}
+
+export const caseActions = {
+  track: (c: Credentials) => post<Case>('/cases/track', c),
+  message: (c: Credentials, body: string) => post('/cases/messages', { ...c, body }),
+  markRead: (c: Credentials, id: string) => post('/cases/notifications/read', { ...c, notification_ids: [id] }),
+  appeal: (c: Credentials, statement: string) => post('/cases/false-report/appeal', { ...c, statement }),
+  upload: (data: FormData) => post<{ duplicate: boolean }>('/evidence/upload', data),
+  download: (c: Credentials, item: Evidence) => downloadFile(`/evidence/${encodeURIComponent(item.evidence_id)}/download`, c, item.filename),
+  pack: (c: Credentials) => downloadFile('/cases/report-pack', c, c.complaint_id + '.pdf'),
+  approve: (c: Credentials, bn: string, en: string) => post('/cases/draft/approve', { ...c, text_bn: bn, text_en: en }),
+  revoke: (c: Credentials, id: string) => post('/cases/consent/revoke', { ...c, consent_id: id }),
+  grant: (c: Credentials, recipient: string, purpose: string, fields: string) =>
+    post('/cases/consent/grant', { ...c, recipient_staff_id: recipient, purpose, fields }),
+  reopen: (c: Credentials, reason: string) => post('/cases/reopen', { ...c, reason }),
+  raise: (c: Credentials, reason: string, severity: string) => post('/cases/severity/raise', { ...c, reason, severity }),
+  startOtp: (c: Credentials, phone: string) => post<{ challenge_id: string; development_code: string | null }>('/cases/identity/otp/start', { ...c, phone }),
+  verifyOtp: (c: Credentials, challenge_id: string, code: string) => post('/cases/identity/otp/verify', { ...c, challenge_id, code }),
+  upgrade: (c: Credentials, body: { challenge_id: string; level: number; name: string | null; representative: string | null }) =>
+    post('/cases/identity/upgrade', { ...c, ...body }),
 }
