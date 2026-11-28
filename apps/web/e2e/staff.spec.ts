@@ -272,3 +272,56 @@ test('real staff MFA login enforces roles and logout revokes the session', async
   await page.locator('.staff-panel button[type=submit], .staff-panel .form-submit').click()
   await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible()
 })
+
+for (const role of ['administrator', 'reviewer', 'officer'] as const) {
+  test(`${role} workspace fits mobile and tablet widths with reduced motion`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.route('**/api/v1/staff/login', route => route.fulfill({ json: {
+      token: `fictional-${role}-token`, role, expires_in_seconds: 3600,
+    } }))
+    if (role === 'administrator') {
+      await page.route('**/api/v1/admin/units', route => route.fulfill({ json: { items: [{ id: 'unit-1', name: 'Fictional unit', pilot_enabled: false }] } }))
+      await page.route('**/api/v1/admin/audit', route => route.fulfill({ json: { items: [] } }))
+      await page.route('**/api/v1/admin/analytics', route => route.fulfill({ json: { status: {}, severity: {} } }))
+      await page.route('**/api/v1/staff/users', route => route.fulfill({ json: { items: [] } }))
+      await page.route('**/api/v1/support/directory', route => route.fulfill({ json: { items: [] } }))
+    }
+    if (role !== 'officer') {
+      await page.route('**/api/v1/review/queue?*', route => route.fulfill({ json: { items: [], total: 0 } }))
+      await page.route('**/api/v1/review/appeals?status=pending', route => route.fulfill({ json: { items: [] } }))
+    } else {
+      await page.route('**/api/v1/police/queue', route => route.fulfill({ status: 503, json: { detail: 'Police pilot is disabled' } }))
+    }
+
+    for (const width of [360, 768]) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto('/')
+      await page.getByRole('button', { name: 'English', exact: true }).click()
+      await page.getByRole('navigation').getByRole('button', { name: 'Staff' }).click()
+      await page.locator('#email').fill(`${role}@example.test`)
+      await page.locator('#password').fill('fictional-password')
+      await page.locator('#code').fill('123456')
+      await page.locator('.staff-panel button[type=submit], .staff-panel .form-submit').click()
+
+      if (role === 'administrator') {
+        await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible()
+        await expect(page.locator('#admin-email')).toBeVisible()
+        await expect(page.getByRole('heading', { name: 'Review queue' })).toBeVisible()
+      } else if (role === 'reviewer') {
+        await expect(page.getByRole('heading', { name: 'Review queue' })).toBeVisible()
+        await expect(page.getByText('No reports are waiting now.')).toBeVisible()
+      } else {
+        await expect(page.getByRole('heading', { name: 'Police pilot queue' })).toBeVisible()
+        await expect(page.getByText('The pilot is disabled or no unit is configured.', { exact: false })).toBeVisible()
+      }
+
+      expect(await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true)
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('auto')
+      const dimensions = await page.evaluate(() => ({
+        content: document.documentElement.scrollWidth,
+        viewport: document.documentElement.clientWidth,
+      }))
+      expect(dimensions.content, `${role} at ${width}px overflows horizontally`).toBeLessThanOrEqual(dimensions.viewport)
+    }
+  })
+}
