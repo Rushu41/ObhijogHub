@@ -117,6 +117,43 @@ test('pilot identity reveal is scoped to its case and can be hidden', async ({ p
   await expect(page.getByText('Fictional Private Name', { exact: false })).toHaveCount(0)
 })
 
+test('pilot evidence requires deliberate reveal and hides a failed integrity check', async ({ page }) => {
+  let reveals = 0
+  await page.route('**/api/v1/staff/login', route => route.fulfill({ json: { token: 'fictional-officer-token', role: 'officer', expires_in_seconds: 3600 } }))
+  await page.route('**/api/v1/police/queue', route => route.fulfill({ json: { items: [{ id: 'case-one', complaint_id: 'OBH-ONE', severity: 'High', status: 'Claimed' }] } }))
+  await page.route('**/api/v1/police/cases/case-one/evidence', route => route.fulfill({ json: { items: [
+    { id: 'evidence-one', filename: 'fictional.png', sha256: 'a'.repeat(64), derivative_available: true },
+    { id: 'evidence-two', filename: 'fictional-video.mp4', sha256: 'b'.repeat(64), derivative_available: false },
+  ] } }))
+  await page.route('**/api/v1/police/cases/case-one/evidence/evidence-one/reveal', route => {
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().headers().authorization).toBe('Bearer fictional-officer-token')
+    reveals += 1
+    return reveals === 1
+      ? route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lXcAAAAASUVORK5CYII=', 'base64') })
+      : route.fulfill({ status: 409, json: { detail: 'Evidence integrity check failed' } })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'English', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Staff' }).click()
+  await page.locator('#email').fill('officer@example.test')
+  await page.locator('#password').fill('fictional-password')
+  await page.locator('#code').fill('123456')
+  await page.locator('.staff-panel button[type=submit], .staff-panel .form-submit').click()
+  const card = page.locator('.workspace-section').filter({ hasText: 'OBH-ONE' })
+  await card.getByRole('button', { name: 'Evidence list' }).click()
+  await expect(card.getByText('fictional.png')).toBeVisible()
+  await expect(card.getByText('No sanitised image is available for this file.')).toBeVisible()
+  await expect(card.locator('img')).toHaveCount(0)
+  await card.getByRole('button', { name: 'Reveal image deliberately' }).click()
+  await expect(card.locator('img')).toBeVisible()
+  await card.getByRole('button', { name: 'Hide image' }).click()
+  await expect(card.locator('img')).toHaveCount(0)
+  await card.getByRole('button', { name: 'Reveal image deliberately' }).click()
+  await expect(page.getByRole('alert')).toContainText('Evidence integrity check failed')
+  await expect(card.locator('img')).toHaveCount(0)
+})
+
 test('review queue loads the next API page and disables the final next control', async ({ page }) => {
   await page.route('**/api/v1/staff/login', route => route.fulfill({ json: { token: 'fictional-reviewer-token', role: 'reviewer', expires_in_seconds: 3600 } }))
   await page.route('**/api/v1/review/appeals?status=pending', route => route.fulfill({ json: { items: [] } }))
