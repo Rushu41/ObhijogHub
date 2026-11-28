@@ -1,4 +1,4 @@
-# Delivery status (6 November 2026)
+# Delivery status (28 November 2026)
 
 The repository is a **local student prototype**. It implements a report, review, evidence, consent and optional partner-pilot path, but it has not passed the source prompt's five production gates.
 
@@ -7,7 +7,15 @@ The repository is a **local student prototype**. It implements a report, review,
 | Foundation | FastAPI, React, clean PostgreSQL 17 migration, citizen accounts, first-login encrypted NID onboarding, local OCR, six-word case access, staff TOTP/roles, Bangla-first UI | Real identity verification provider, appeal/recovery flow, security review |
 | Evidence | Approved upload, encrypted immutable original, SHA-256 verification, local timestamp certificate, metadata-stripped image copy, audited staff reveal, witness invitations/statements, click-only MV3 capture/redaction UI | Trusted RFC 3161 provider, malware scan, stronger evaluated Bangla OCR, video sanitisation, verified extension-to-PWA transfer |
 | AI and safety | Independent development heuristic service, versioned suggestions pending human review, configurable severity, victim severity escalation and 11 seeded categories | Image forensics (EXIF/ELA), evaluated model and held-out metrics |
-| Case workflow | Severity queue, decisions, internal notes, two-way messages, 30-day reopen, draft approval, English PDF pack, consent-gated identity/witness contact, feature-flagged police pilot, human-confirmed false-report threshold | False-finding appeal/overturn workflow, duplicate linking, response clocks, full Bangla PDF, configured partner routing |
+| Case workflow | Severity queue, decisions, internal notes, two-way messages, 30-day reopen, draft approval, English PDF pack, consent-gated identity/witness contact, feature-flagged police pilot, human-confirmed false-report threshold, citizen appeal and independently reviewed overturn | Duplicate linking, response clocks, full Bangla PDF, configured partner routing |
 | Administration and release | Staff/unit/configuration APIs, in-app notices, aggregate analytics, read-only audit view, local setup | Retention/legal hold, backup and restore drill, email/SMS adapters, 60% coverage gate, accessibility/performance audit, public deployment security review |
 
 No real victim data should be entered until the remaining privacy and security work is complete. A local timestamp is not a trusted timestamp. The mock OTP does not prove phone ownership. No police or platform submission occurs automatically.
+
+## Person 4 integration status
+
+The administrator workspace currently supports unit creation, staff creation, internal pilot routing, aggregate status/severity counts, and read-only audit entries. Support directory, severity-rule, category, and legal-rule write endpoints exist, but the administrator workspace does not yet expose them. The API lacks administrator list endpoints for some configuration records, so a complete edit-and-review interface needs a coordinated API contract.
+
+The reviewer workspace supports a queue, case decisions, messages, notes, witness statements, deliberate evidence reveal, AI suggestions, human false-report findings, and pending appeal decisions. The API requires a different reviewer to decide an appeal. The focused appeal browser test passes; the full staff integration matrix remains open.
+
+The police pilot workspace exists and remains disabled by default. The broader source-report features such as response clocks, supervisor reassignment, and external partner routing are not implemented or configured. Browser coverage currently focuses on citizen journeys; the Person 4 staff integration matrix and release checklist remain unfinished.
