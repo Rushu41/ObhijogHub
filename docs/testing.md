@@ -1,20 +1,22 @@
-# Verification status (6 November 2026)
+# Verification status (28 November 2026)
 
-- API: `cd apps/api; python -m pytest -q --basetemp=.pytest-tmp` — 16 passed. Covers citizen identity uniqueness/encryption, false-report suspension/session revocation, witness consent, anonymous tracking, identity/mock OTP, staff MFA/roles, evidence integrity, draft/consent/workflow, severity/reopen, and HTTP routes. Local loopback access is required for FastAPI TestClient in this sandbox.
-- API lint: `cd apps/api; python -m ruff check app tests` — passed.
-- ML service: `cd apps/ml-service; python -m pytest -q` — 3 passed.
-- Web: `cd apps/web; npm run build` — TypeScript and Vite build passed, including Three.js.
-- Extension: `node --check apps/extension/popup.js`; manifest parses as JSON.
-- Alembic: upgraded a clean temporary SQLite database through the citizen/NID/witness/enforcement migration. PostgreSQL live migration is rerun as part of local startup verification.
+- API: `cd apps/api; .venv/Scripts/python.exe -m pytest -q` — 42 passed, 1 dependency deprecation warning. The test environment needs loopback access for FastAPI TestClient.
+- API lint: `cd apps/api; .venv/Scripts/python.exe -m ruff check app tests` — passed. Repository-wide `ruff check .` reports 44 existing lint findings in historical Alembic migration files; the migrations are owned by Person 1 and must not be auto-formatted by Person 4.
+- ML service: `cd apps/ml-service; .venv/Scripts/python.exe -m pytest -q` — 7 passed, 1 dependency deprecation warning, with loopback access.
+- Web: `cd apps/web; npm run build` — TypeScript and Vite build passed. The decorative Three.js chunk exceeds Vite's 500 kB warning threshold.
+- Browser: `cd apps/web; npm run test:e2e -- e2e/citizen.spec.ts` — 13 passed with `E2E_PYTHON` set to the local virtual environment and `E2E_BROWSER_CHANNEL=chrome`. This includes 360px, 768px, and desktop checks; keyboard journeys; static artwork; offline shell; WebGL fallback; and off-screen animation checks.
+- Staff browser and API smoke: `cd apps/web; npm run test:e2e -- e2e/staff.spec.ts` — 8 passed with the same settings. Seven browser flows use mocked API responses; one uses the disposable real FastAPI service for staff TOTP, role denial, logout revocation, and administrator sign-in.
+- Extension: `node --check apps/extension/popup.js` passed; `manifest.json` parsed and lists only `activeTab` and `scripting` permissions, with no host permissions. Manual Chrome/Edge capture and redaction inspection remains open.
+- PostgreSQL 16: a new disposable database in an ephemeral container was migrated with `alembic upgrade head` to `c3f1a7d9e2b4`. `scripts/seed_demo_data.py` completed twice; the resulting row counts remained 11 categories, 9 severity rules, and 5 support entries. The temporary container was stopped and removed. Compose could not bind the default local port 5432, so this check used loopback port 55439 instead. It does not verify managed PostgreSQL deployment.
 
-**Still unverified:** visual browser behavior at 360 px (the browser inspection tool could not connect to the local Vite server); offline mode in a real installed browser; WebGL appearance; accessibility; backup/restore; and performance. The source prompt's 60% backend coverage target has not been measured. Do not use this prototype for live sensitive reports or public deployment.
+**Still unverified:** manual visual accessibility review, WCAG 2.1 AA audit, performance targets, backup/restore, full staff integration matrix, and deployment security review. The source prompt's 60% backend coverage target has not been measured. Do not use this prototype for live sensitive reports or public deployment.
 
 ## Person 4 focused verification (28 November 2026)
 
 - Web TypeScript: `cd apps/web; npm run typecheck` — passed after installing locked dependencies.
 - Appeal API: `cd apps/api; .venv/Scripts/python.exe -m pytest -q tests/test_appeals.py` — 7 passed, 1 dependency deprecation warning.
 - Reviewer appeal browser flow: `cd apps/web; npm run test:e2e -- --grep "reviewer can inspect"` with `E2E_PYTHON` set to the local virtual environment and `E2E_BROWSER_CHANNEL=chrome` — 1 passed. The test covers pending appeal loading, detail, overturn submission, and removal from the pending list with mocked browser API responses. The separate API tests cover authorization and the independent-review rule.
-- Full staff browser matrix, complete API suite, and release gates remain to be run. The older results above are historical, not a current full-suite claim.
+- Full staff browser matrix and release gates remain to be run; the API suite is current as summarized above.
 - Administrator support-directory browser flow: `cd apps/web; npm run test:e2e -- --grep "administrator can update"` with the same local Python and Chrome settings — 1 passed. Browser API responses are mocked; the test checks an authenticated PUT payload and refreshed entry state in the UI.
 - Police pilot browser flows: `cd apps/web; npm run test:e2e -- --grep "police pilot|pilot identity"` with the same local Python and Chrome settings — 2 passed. Mocked responses check that a 503 disabled pilot differs from a retryable 500 failure and that revealed identity appears only in its case card and can be hidden. API tests cover the disabled pilot, role denial, and consent service; the full assigned-officer route denial matrix remains open.
 - Reviewer queue browser flows: `cd apps/web; npm run test:e2e -- e2e/staff.spec.ts` with the same local Python and Chrome settings — 6 staff tests passed, including API offset/total paging and retry after a queue failure. Queue responses are mocked in the browser suite.
