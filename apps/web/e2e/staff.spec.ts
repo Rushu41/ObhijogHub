@@ -67,3 +67,48 @@ test('administrator can update a support entry and see the saved value', async (
   await page.locator('#admin-support-select').selectOption('support-demo')
   await expect(page.locator('#support-phone')).toHaveValue('109')
 })
+
+test('police pilot distinguishes a failed request from a disabled pilot', async ({ page }) => {
+  let requests = 0
+  await page.route('**/api/v1/staff/login', route => route.fulfill({ json: { token: 'fictional-officer-token', role: 'officer', expires_in_seconds: 3600 } }))
+  await page.route('**/api/v1/police/queue', route => {
+    requests += 1
+    return route.fulfill({ status: requests === 1 ? 500 : 503, json: { detail: requests === 1 ? 'Temporary queue failure' : 'Police pilot is disabled' } })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'English', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Staff' }).click()
+  await page.locator('#email').fill('officer@example.test')
+  await page.locator('#password').fill('fictional-password')
+  await page.locator('#code').fill('123456')
+  await page.locator('.staff-panel button[type=submit], .staff-panel .form-submit').click()
+  await expect(page.getByRole('alert')).toContainText('Temporary queue failure')
+  await expect(page.getByText('The pilot is disabled or no unit is configured.')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByText('The pilot is disabled or no unit is configured.', { exact: false })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByText('No cases for this unit.')).toHaveCount(0)
+})
+
+test('pilot identity reveal is scoped to its case and can be hidden', async ({ page }) => {
+  await page.route('**/api/v1/staff/login', route => route.fulfill({ json: { token: 'fictional-officer-token', role: 'officer', expires_in_seconds: 3600 } }))
+  await page.route('**/api/v1/police/queue', route => route.fulfill({ json: { items: [
+    { id: 'case-one', complaint_id: 'OBH-ONE', severity: 'High', status: 'Claimed' },
+    { id: 'case-two', complaint_id: 'OBH-TWO', severity: 'Medium', status: 'Claimed' },
+  ] } }))
+  await page.route('**/api/v1/police/cases/case-one/identity', route => route.fulfill({ json: { full_name: 'Fictional Private Name' } }))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'English', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Staff' }).click()
+  await page.locator('#email').fill('officer@example.test')
+  await page.locator('#password').fill('fictional-password')
+  await page.locator('#code').fill('123456')
+  await page.locator('.staff-panel button[type=submit], .staff-panel .form-submit').click()
+  const first = page.locator('.workspace-section').filter({ hasText: 'OBH-ONE' })
+  const second = page.locator('.workspace-section').filter({ hasText: 'OBH-TWO' })
+  await first.getByRole('button', { name: 'Check consent and reveal identity' }).click()
+  await expect(first.getByText('Fictional Private Name', { exact: false })).toBeVisible()
+  await expect(second.getByText('Fictional Private Name', { exact: false })).toHaveCount(0)
+  await first.getByRole('button', { name: 'Hide sensitive details' }).click()
+  await expect(page.getByText('Fictional Private Name', { exact: false })).toHaveCount(0)
+})
