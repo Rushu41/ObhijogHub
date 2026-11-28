@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test'
 test('reviewer can inspect and overturn a pending appeal', async ({ page }) => {
   let decided = false
   await page.route('**/api/v1/staff/login', route => route.fulfill({ json: { token: 'fictional-reviewer-token', role: 'reviewer', expires_in_seconds: 3600 } }))
-  await page.route('**/api/v1/review/queue', route => route.fulfill({ json: { items: [], total: 0 } }))
+  await page.route('**/api/v1/review/queue?*', route => route.fulfill({ json: { items: [], total: 0 } }))
   await page.route('**/api/v1/review/appeals?status=pending', route => route.fulfill({ json: { items: decided ? [] : [{ id: 'appeal-1', complaint_id: 'OBH-FICTIONAL', case_id: 'case-1', status: 'pending', submitted_at: '2026-11-28T00:00:00Z', finding_status: 'active' }] } }))
   await page.route('**/api/v1/review/appeals/appeal-1', route => route.fulfill({ json: { id: 'appeal-1', complaint_id: 'OBH-FICTIONAL', case_id: 'case-1', status: 'pending', submitted_at: '2026-11-28T00:00:00Z', finding_status: 'active', statement: 'The fictional finding is mistaken.', finding_reason: 'Original fictional reviewer reason.' } }))
   await page.route('**/api/v1/review/appeals/appeal-1/decision', async route => {
@@ -47,7 +47,7 @@ test('administrator can update a support entry and see the saved value', async (
     phone = body.phone
     await route.fulfill({ json: { id: 'entry-1', code: 'support-demo' } })
   })
-  await page.route('**/api/v1/review/queue', route => route.fulfill({ json: { items: [], total: 0 } }))
+  await page.route('**/api/v1/review/queue?*', route => route.fulfill({ json: { items: [], total: 0 } }))
   await page.route('**/api/v1/review/appeals?status=pending', route => route.fulfill({ json: { items: [] } }))
 
   await page.goto('/')
@@ -111,4 +111,51 @@ test('pilot identity reveal is scoped to its case and can be hidden', async ({ p
   await expect(second.getByText('Fictional Private Name', { exact: false })).toHaveCount(0)
   await first.getByRole('button', { name: 'Hide sensitive details' }).click()
   await expect(page.getByText('Fictional Private Name', { exact: false })).toHaveCount(0)
+})
+
+test('review queue loads the next API page and disables the final next control', async ({ page }) => {
+  await page.route('**/api/v1/staff/login', route => route.fulfill({ json: { token: 'fictional-reviewer-token', role: 'reviewer', expires_in_seconds: 3600 } }))
+  await page.route('**/api/v1/review/appeals?status=pending', route => route.fulfill({ json: { items: [] } }))
+  await page.route('**/api/v1/review/queue?*', route => {
+    const offset = Number(new URL(route.request().url()).searchParams.get('offset'))
+    const item = offset === 0
+      ? { id: 'case-first', complaint_id: 'OBH-FIRST', title: 'First page case', severity: 'High', status: 'Submitted', created_at: '2026-11-28T00:00:00Z' }
+      : { id: 'case-last', complaint_id: 'OBH-LAST', title: 'Last page case', severity: 'Low', status: 'Submitted', created_at: '2026-11-28T00:00:00Z' }
+    return route.fulfill({ json: { total: 21, items: [item] } })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'English', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Staff' }).click()
+  await page.locator('#email').fill('reviewer@example.test')
+  await page.locator('#password').fill('fictional-password')
+  await page.locator('#code').fill('123456')
+  await page.locator('.staff-panel button[type=submit], .staff-panel .form-submit').click()
+  await expect(page.getByText('First page case')).toBeVisible()
+  await page.getByRole('button', { name: 'Next page' }).click()
+  await expect(page.getByText('Last page case')).toBeVisible()
+  await expect(page.getByText('First page case')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Previous page' }).click()
+  await expect(page.getByText('First page case')).toBeVisible()
+})
+
+test('review queue offers retry after an API failure', async ({ page }) => {
+  let calls = 0
+  await page.route('**/api/v1/staff/login', route => route.fulfill({ json: { token: 'fictional-reviewer-token', role: 'reviewer', expires_in_seconds: 3600 } }))
+  await page.route('**/api/v1/review/appeals?status=pending', route => route.fulfill({ json: { items: [] } }))
+  await page.route('**/api/v1/review/queue?*', route => {
+    calls += 1
+    return route.fulfill(calls === 1 ? { status: 500, json: { detail: 'Queue temporarily unavailable' } } : { json: { total: 0, items: [] } })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'English', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Staff' }).click()
+  await page.locator('#email').fill('reviewer@example.test')
+  await page.locator('#password').fill('fictional-password')
+  await page.locator('#code').fill('123456')
+  await page.locator('.staff-panel button[type=submit], .staff-panel .form-submit').click()
+  await expect(page.getByRole('alert')).toContainText('Queue temporarily unavailable')
+  await page.getByRole('alert').getByRole('button', { name: 'Reload' }).click()
+  await expect(page.getByText('No reports are waiting now.')).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })
