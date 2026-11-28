@@ -1,0 +1,17 @@
+# Person 4 release checklist (draft, 28 November 2026)
+
+**Decision: not ready to merge as a completed release or deploy with real victim data.** This checklist records observed checks on `team/staff-release-qa`. A passing student-prototype test is not a privacy, security, accessibility, legal, or partner-workflow approval.
+
+| Gate | Current evidence | Status / next action |
+|---|---|
+| Clean tracked tree | `git ls-files` still includes eight pytest identity/evidence artifacts and five generated API egg-info files. No tracked `plan.md` or real `.env` was found by the filename scan. | **Blocked.** Person 1 owns the tracked artifact cleanup. Inspect contents before removal from Git; ignoring a tracked file is insufficient. Review the complete PR diff for secrets. |
+| Fresh database migration and repeatable seed | A disposable PostgreSQL 16 database migrated to Alembic head `c3f1a7d9e2b4`. Running the demo seed twice left 11 categories, 9 severity rules, and 5 support entries. The temporary container was removed. | **Passed locally.** Managed PostgreSQL deployment remains unverified. |
+| API and ML verification | API: 42 tests passed. ML: 7 tests passed. API `ruff check app tests` passed. Repository-wide `ruff check .` reports 44 findings in historical migrations. | **Partial.** Person 1 should resolve the migration lint policy or fix forward without rewriting migration history. Backend coverage percentage is unmeasured. |
+| Web build and browser paths | Web production build passed. Citizen browser suite: 13 passed. Staff browser suite: 9 passed, including one real API/TOTP/reviewer-decision smoke; other staff UI tests mock API responses. | **Partial.** Add real witness and assigned-officer integration checks. Run role-by-role manual smoke on the final integrated branch. |
+| Identity and evidence privacy | API tests cover NID encryption/uniqueness, evidence integrity, role boundaries, consent, and appeal. | **Partial.** Inspect final public/staff payloads and logs for NID or private contact data, and run a deliberate evidence-tamper check on the integrated build. |
+| Police and AI safety | Police pilot is disabled by default; API tests cover disabled response and role denial. Reviewer AI feedback is separate from a case decision. | **Partial.** Verify disabled behavior on the deployed preview. No external police or platform workflow is configured or approved. |
+| Bangla, mobile, keyboard, offline and fallback | Citizen browser tests pass at 360px, 768px, and desktop, with keyboard, offline shell, and WebGL fallback checks. | **Partial.** Conduct a manual screen-reader and WCAG 2.1 AA audit. Check staff screens at mobile widths and reduced motion. |
+| Deployment, CORS and operations | Documentation describes exact origins and serverless-safe database identity storage; these settings have not been verified in a fresh deployment check. | **Pending.** Verify exact HTTPS CORS origins, health checks, storage assumptions, backup/restore, and key handling before release. |
+| Documentation and approval | `docs/testing.md` records current commands and results; the phase plan marks simulations and unfinished work. | **Partial.** Reconcile every document with the final integrated commit and obtain required privacy, security, and legal review before live use. |
+
+Do not mark this checklist complete merely because CI or a preview deployment is green. The planned partner police workflow, trusted timestamping, real OTP, malware scanning, retention/legal hold, and evaluated ML remain unavailable or unreviewed.

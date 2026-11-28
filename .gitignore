@@ -17,3 +17,4 @@ storage/
 *.key
 *.pdf
 !docs/*.pdf
+plan.md
