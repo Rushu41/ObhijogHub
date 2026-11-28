@@ -213,7 +213,15 @@ test('real staff MFA login enforces roles and logout revokes the session', async
   const reviewer = await reviewerLogin.json()
   expect(reviewer.role).toBe('reviewer')
   const headers = { Authorization: `Bearer ${reviewer.token}` }
-  expect((await request.get(`${api}/review/queue`, { headers })).status()).toBe(200)
+  const queue = await request.get(`${api}/review/queue`, { headers })
+  expect(queue.status()).toBe(200)
+  const reviewCase = (await queue.json()).items.find((item: { complaint_id: string }) => item.complaint_id === 'OBH-REVIEW-DEMO')
+  expect(reviewCase).toBeTruthy()
+  const decision = await request.post(`${api}/review/cases/${reviewCase.id}/decision`, {
+    headers, data: { category_slug: null, severity: 'High', reason: 'Fictional reviewer decision with a recorded reason.' },
+  })
+  expect(decision.status()).toBe(200)
+  expect((await decision.json()).status).toBe('Reviewed')
   expect((await request.get(`${api}/admin/analytics`, { headers })).status()).toBe(403)
   expect((await request.post(`${api}/staff/logout`, { headers, data: {} })).status()).toBe(200)
   expect((await request.get(`${api}/review/queue`, { headers })).status()).toBe(401)

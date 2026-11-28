@@ -62,6 +62,11 @@ def main(directory: Path) -> None:
         record_false_report(db, case, reviewer, "Fictional finding for browser regression coverage.")
         case.status = "Closed"
         case.closed_at = utcnow()
+        pending, _ = create_anonymous(
+            db, "Fictional pending review", "Fictional case for reviewer decision smoke.",
+            True, citizen_id=citizen.id,
+        )
+        pending.complaint_id = "OBH-REVIEW-DEMO"
         db.commit()
     fixture_path.write_text(json.dumps({
         "reviewer": {"email": "reviewer@example.test", "password": reviewer_password, "totp_secret": reviewer_totp},
