@@ -14,7 +14,7 @@ No real victim data should be entered until the remaining privacy and security w
 
 ## Person 4 integration status
 
-The administrator workspace currently supports unit creation, staff creation, internal pilot routing, aggregate status/severity counts, and read-only audit entries. Support directory, severity-rule, category, and legal-rule write endpoints exist, but the administrator workspace does not yet expose them. The API lacks administrator list endpoints for some configuration records, so a complete edit-and-review interface needs a coordinated API contract.
+The administrator workspace currently supports unit creation, staff creation and listing, support-directory entry creation and editing, internal pilot routing, aggregate status/severity counts, and read-only audit entries. Severity-rule, category, and legal-rule write endpoints exist, but the administrator workspace does not yet expose them. The API lacks administrator list endpoints for configuration records, so a complete edit-and-review interface needs a coordinated API contract. The public support-directory read endpoint returns active entries only; inactive entries cannot currently be reviewed in the administrator UI.
 
 The reviewer workspace supports a queue, case decisions, messages, notes, witness statements, deliberate evidence reveal, AI suggestions, human false-report findings, and pending appeal decisions. The API requires a different reviewer to decide an appeal. The focused appeal browser test passes; the full staff integration matrix remains open.
 

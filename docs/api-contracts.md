@@ -24,3 +24,7 @@ OpenAPI at `/docs` is the executable schema. All endpoints use `/api/v1` and JSO
 | `GET /police/cases/{id}/witnesses` | Assigned pilot officer | Read statements; contact reveal requires witness consent and is audited |
 
 NID numbers and documents are encrypted and never returned to staff queues. OCR is only a candidate and the citizen must confirm it. Passphrases and bearer tokens must use HTTPS outside localhost. Rate limiting, legal review, retention approval, and a security audit are still required before accepting real victim data.
+
+## Pending administrator read contracts
+
+The administrator API can write support entries, severity rules, legal rules, and existing categories, but it does not expose all records for a complete edit-and-review interface. A backend contract is needed for administrator-only paginated reads of support entries (including inactive entries), severity rules (including active state and version), legal rules (including effective date and reviewer sign-off), and categories (including inactive entries). Responses must exclude citizen identity, case details, NID data, and evidence. Each route needs a server-side administrator role check and authorization tests before the UI treats it as complete.
