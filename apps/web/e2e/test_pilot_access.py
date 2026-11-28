@@ -20,16 +20,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "api"))
 
 import app.models
 from app.core.config import settings
-from app.core.security import totp_code
+from app.core.security import totp_code, utcnow
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app as fastapi_app
-from app.models import IdentityDisclosure, StaffUnit
+from app.models import AuditLog, IdentityDisclosure, StaffUnit, WitnessInvite
 from app.services.cases import create_anonymous
+from app.services.citizens import register
 from app.services.consent import grant, revoke
 from app.services.evidence import seal
 from app.services.identity import begin_otp, upgrade, verify_otp
 from app.services.staff import create_staff
+from app.services.witnesses import invite
 
 
 @pytest.fixture
@@ -230,3 +232,120 @@ def test_identity_disclosure_requires_active_case_specific_consent(pilot):
         assert disclosures[0].consent_id == consent_id
         revoke(db, db.get(app.models.Case, case_id), consent_id)
     assert client.post(endpoint, headers=officer_headers).status_code == 403
+
+
+def test_witness_contact_needs_submission_consent_and_assignment(pilot):
+    client, sessions, _ = pilot
+    with sessions() as db:
+        unit = StaffUnit(name="Configured test pilot", pilot_enabled=True)
+        db.add(unit)
+        db.commit()
+        officer, officer_secret = create_staff(
+            db,
+            "officer@example.test",
+            "correct horse battery staple",
+            "officer",
+            unit_id=unit.id,
+        )
+        _, peer_secret = create_staff(
+            db,
+            "peer@example.test",
+            "correct horse battery staple",
+            "officer",
+            unit_id=unit.id,
+        )
+        owner, owner_token = register(
+            db, "owner@example.test", "owner safe password 123"
+        )
+        owner.onboarding_completed_at = utcnow()
+        db.commit()
+        case, _ = create_anonymous(
+            db,
+            "Witnessed abuse",
+            "A witness saw the abusive messages online.",
+            True,
+            citizen_id=owner.id,
+        )
+        case.routed_unit_id = unit.id
+        case.assigned_staff_id = officer.id
+        case.status = "Claimed"
+        db.commit()
+        private, private_token = invite(
+            db, case, owner, "First witness", "Saw the post"
+        )
+        consented, consented_token = invite(
+            db, case, owner, "Second witness", "Saw the post"
+        )
+        case_id, complaint_id = case.id, case.complaint_id
+        private_id, consented_id = private.id, consented.id
+
+    officer_headers = _login(client, "officer@example.test", officer_secret)
+    peer_headers = _login(client, "peer@example.test", peer_secret)
+    base = f"/api/v1/police/cases/{case_id}/witnesses"
+    private_contact = f"{base}/{private_id}/contact"
+    consented_contact = f"{base}/{consented_id}/contact"
+    statement = "I personally saw the abusive post and recorded when it appeared."
+    private_phone = "01712345678"
+    consented_phone = "01787654321"
+
+    for token, phone, consent in (
+        (private_token, private_phone, False),
+        (consented_token, consented_phone, True),
+    ):
+        response = client.post(
+            "/api/v1/witness/statement",
+            json={
+                "token": token,
+                "statement": statement,
+                "contact": phone,
+                "contact_consent": consent,
+                "truth_attested": True,
+            },
+        )
+        assert response.status_code == 201, response.text
+        assert response.json() == {
+            "submitted": True,
+            "contact_consent": consent,
+            "truth_attested": True,
+        }
+
+    assert client.get(base).status_code == 401
+    assert client.get(base, headers=peer_headers).status_code == 403
+    assert client.post(private_contact, headers=peer_headers).status_code == 403
+    assert client.post(consented_contact, headers=peer_headers).status_code == 403
+
+    listing = client.get(base, headers=officer_headers)
+    assert listing.status_code == 200
+    assert {item["id"] for item in listing.json()["items"]} == {
+        private_id,
+        consented_id,
+    }
+    assert all(item["statement"] == statement for item in listing.json()["items"])
+    assert private_phone not in listing.text
+    assert consented_phone not in listing.text
+    assert private_token not in listing.text
+    assert consented_token not in listing.text
+    assert client.post(private_contact, headers=officer_headers).status_code == 403
+
+    owner_listing = client.get(
+        f"/api/v1/citizens/cases/{complaint_id}/witnesses",
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    assert owner_listing.status_code == 200
+    assert {item["status"] for item in owner_listing.json()["items"]} == {"submitted"}
+    assert statement not in owner_listing.text
+    assert private_phone not in owner_listing.text
+    assert consented_phone not in owner_listing.text
+
+    revealed = client.post(consented_contact, headers=officer_headers)
+    assert revealed.status_code == 200
+    assert revealed.json() == {"contact": consented_phone, "consent": True}
+    with sessions() as db:
+        assert db.get(WitnessInvite, private_id).officer_contacted_at is None
+        assert db.get(WitnessInvite, consented_id).officer_contacted_at is not None
+        reveals = db.scalars(
+            select(AuditLog).where(AuditLog.action == "witness.contact_revealed")
+        ).all()
+        assert len(reveals) == 1
+        assert reveals[0].entity_id == consented_id
+        assert reveals[0].actor_id == officer.id
