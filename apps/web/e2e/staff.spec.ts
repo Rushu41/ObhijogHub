@@ -1,4 +1,8 @@
 import { test, expect } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { readFileSync, unlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 test('reviewer can inspect and overturn a pending appeal', async ({ page }) => {
   let decided = false
@@ -190,4 +194,36 @@ test('reviewer feedback on an AI suggestion leaves the case decision unchanged',
   await page.getByRole('button', { name: 'Dismiss suggestion' }).click()
   await expect(page.getByRole('button', { name: 'Dismiss suggestion' })).toBeDisabled()
   await expect(page.locator('.meta-line')).toContainText('Submitted')
+})
+
+test('real staff MFA login enforces roles and logout revokes the session', async ({ request, page }) => {
+  const fixturePath = join(tmpdir(), 'obhijoghub-e2e-staff-8019.json')
+  const fixture = JSON.parse(readFileSync(fixturePath, 'utf8')) as Record<string, { email: string; password: string; totp_secret: string }>
+  unlinkSync(fixturePath)
+  const code = (secret: string) => execFileSync(process.env.E2E_PYTHON || 'python', [
+    '-c', 'from app.core.security import totp_code; import sys; print(totp_code(sys.argv[1]))', secret,
+  ], { cwd: join(process.cwd(), '..', 'api'), encoding: 'utf8' }).trim()
+  const api = 'http://127.0.0.1:8019/api/v1'
+  const reviewerCode = code(fixture.reviewer.totp_secret)
+  const wrongCode = (reviewerCode[0] === '0' ? '1' : '0') + reviewerCode.slice(1)
+  const wrong = await request.post(`${api}/staff/login`, { data: { email: fixture.reviewer.email, password: fixture.reviewer.password, totp_code: wrongCode } })
+  expect(wrong.status()).toBe(401)
+  const reviewerLogin = await request.post(`${api}/staff/login`, { data: { email: fixture.reviewer.email, password: fixture.reviewer.password, totp_code: reviewerCode } })
+  expect(reviewerLogin.status()).toBe(200)
+  const reviewer = await reviewerLogin.json()
+  expect(reviewer.role).toBe('reviewer')
+  const headers = { Authorization: `Bearer ${reviewer.token}` }
+  expect((await request.get(`${api}/review/queue`, { headers })).status()).toBe(200)
+  expect((await request.get(`${api}/admin/analytics`, { headers })).status()).toBe(403)
+  expect((await request.post(`${api}/staff/logout`, { headers, data: {} })).status()).toBe(200)
+  expect((await request.get(`${api}/review/queue`, { headers })).status()).toBe(401)
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'English', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Staff' }).click()
+  await page.locator('#email').fill(fixture.administrator.email)
+  await page.locator('#password').fill(fixture.administrator.password)
+  await page.locator('#code').fill(code(fixture.administrator.totp_secret))
+  await page.locator('.staff-panel button[type=submit], .staff-panel .form-submit').click()
+  await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible()
 })

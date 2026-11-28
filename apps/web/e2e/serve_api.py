@@ -1,5 +1,6 @@
 """Serve the real API with a disposable, fictional dataset for the web browser tests."""
 import base64
+import json
 import os
 import runpy
 import secrets
@@ -43,9 +44,14 @@ def main(directory: Path) -> None:
 
     Base.metadata.create_all(engine)
     runpy.run_path(str(ROOT / "scripts" / "seed_demo_data.py"), run_name="__main__")
+    fixture_path = Path(tempfile.gettempdir()) / "obhijoghub-e2e-staff-8019.json"
+    fixture_path.unlink(missing_ok=True)
     with SessionLocal() as db:
         citizen, _ = register(db, "fixture@example.test", secrets.token_urlsafe(24))
-        reviewer, _ = create_staff(db, "reviewer@example.test", secrets.token_urlsafe(24), "reviewer")
+        reviewer_password = secrets.token_urlsafe(24)
+        reviewer, reviewer_totp = create_staff(db, "reviewer@example.test", reviewer_password, "reviewer")
+        admin_password = secrets.token_urlsafe(24)
+        _, admin_totp = create_staff(db, "admin@example.test", admin_password, "administrator")
         officer, _ = create_staff(db, "officer@example.test", secrets.token_urlsafe(24), "officer")
         case, _ = create_anonymous(db, "Fictional case for browser checks", "Fictional account used for review.", True, citizen_id=citizen.id)
         case.complaint_id = "OBH-BROWSER-DEMO"
@@ -57,7 +63,14 @@ def main(directory: Path) -> None:
         case.status = "Closed"
         case.closed_at = utcnow()
         db.commit()
-    uvicorn.run("app.main:app", host="127.0.0.1", port=8019, access_log=False)
+    fixture_path.write_text(json.dumps({
+        "reviewer": {"email": "reviewer@example.test", "password": reviewer_password, "totp_secret": reviewer_totp},
+        "administrator": {"email": "admin@example.test", "password": admin_password, "totp_secret": admin_totp},
+    }), encoding="utf-8")
+    try:
+        uvicorn.run("app.main:app", host="127.0.0.1", port=8019, access_log=False)
+    finally:
+        fixture_path.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
