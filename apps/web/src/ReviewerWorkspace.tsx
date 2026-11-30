@@ -24,7 +24,7 @@ const words = {
     noAccess: 'এই ভূমিকার জন্য পর্যালোচনার কাজ সক্রিয় নয়।',
     prepareDraft: 'নাগরিকের জন্য খসড়া তৈরি করুন',
     analyze: 'নিয়মভিত্তিক পরামর্শ দেখুন', analysisNote: 'এগুলো পরীক্ষামূলক অনুমান। পরামর্শ নিশ্চিত বা বাতিল করলেও কেসের সিদ্ধান্ত বদলায় না।', noPredictions: 'এখনো কোনো পরামর্শ নেই।', confirmPrediction: 'পরামর্শ নিশ্চিত করুন', dismissPrediction: 'পরামর্শ বাতিল করুন', predictionSaved: 'পরামর্শের পর্যালোচনা সংরক্ষিত হয়েছে।', pendingPrediction: 'অপেক্ষমান', confirmedPrediction: 'নিশ্চিত', dismissedPrediction: 'বাতিল',
-    evidence: 'প্রমাণ', reveal: 'সতর্কতা: ছবি দেখুন', revealNote: 'ছবিতে সংবেদনশীল বিষয় থাকতে পারে। দেখার ঘটনা অডিট তালিকায় যুক্ত হবে।', unavailable: 'এই ধরনের ফাইলের পরিচয়মুক্ত কপি নেই।',
+    evidence: 'প্রমাণ', reveal: 'সতর্কতা: ছবি দেখুন', hideEvidence: 'ছবি আড়াল করুন', revealNote: 'ছবিতে সংবেদনশীল বিষয় থাকতে পারে। দেখার ঘটনা অডিট তালিকায় যুক্ত হবে।', unavailable: 'এই ধরনের ফাইলের পরিচয়মুক্ত কপি নেই।',
     witnesses: 'সাক্ষীর বক্তব্য', noWitnesses: 'কোনো সাক্ষীর বক্তব্য নেই।', falseReport: 'মানব পর্যালোচনায় মিথ্যা প্রতিবেদন হিসেবে নথিভুক্ত করুন', falseReason: 'যে প্রমাণে সিদ্ধান্ত নিয়েছেন', falseConfirm: 'আমি নিশ্চিত করেছি যে এই প্রতিবেদনটি ইচ্ছাকৃতভাবে মিথ্যা এবং সিদ্ধান্তের প্রমাণ নথিভুক্ত করেছি।', falseAction: 'মিথ্যা প্রতিবেদন নথিভুক্ত করুন', falseWarning: 'এই সিদ্ধান্ত ৩০ দিনের গণনায় যুক্ত হবে। পঞ্চম সিদ্ধান্তে অ্যাকাউন্ট স্থগিত ও আইনগত পর্যালোচনার জন্য চিহ্নিত হবে; স্বয়ংক্রিয় পুলিশ অভিযোগ হবে না।',
     appeals: 'অপেক্ষমান আপিল', noAppeals: 'কোনো আপিল অপেক্ষমান নেই।', appeal: 'আপিল পর্যালোচনা', statement: 'নাগরিকের বক্তব্য', originalFinding: 'মূল সিদ্ধান্তের কারণ', outcome: 'আপিলের সিদ্ধান্ত', uphold: 'সিদ্ধান্ত বহাল রাখুন', overturn: 'সিদ্ধান্ত বাতিল করুন', appealReason: 'সিদ্ধান্তের বিস্তারিত কারণ', decideAppeal: 'আপিলের সিদ্ধান্ত সংরক্ষণ করুন', appealSaved: 'আপিলের সিদ্ধান্ত সংরক্ষিত হয়েছে।', reviewCase: 'সংশ্লিষ্ট কেস দেখুন', refresh: 'আবার লোড করুন', previous: 'আগের পাতা', next: 'পরের পাতা', page: 'পাতা', of: 'মোট',
   },
@@ -37,7 +37,7 @@ const words = {
     noAccess: 'Review work is not available for this role.',
     prepareDraft: 'Prepare draft for victim review',
     analyze: 'Request rule-based suggestions', analysisNote: 'Development heuristics only. Confirming or dismissing a suggestion does not change the case decision.', noPredictions: 'No suggestions have been recorded.', confirmPrediction: 'Confirm suggestion', dismissPrediction: 'Dismiss suggestion', predictionSaved: 'Suggestion review saved.', pendingPrediction: 'Pending', confirmedPrediction: 'Confirmed', dismissedPrediction: 'Dismissed',
-    evidence: 'Evidence', reveal: 'Reveal image deliberately', revealNote: 'This image may be sensitive. Every reveal is audited.', unavailable: 'A sanitised copy is not available for this file type.',
+    evidence: 'Evidence', reveal: 'Reveal image deliberately', hideEvidence: 'Hide image', revealNote: 'This image may be sensitive. Every reveal is audited.', unavailable: 'A sanitised copy is not available for this file type.',
     witnesses: 'Witness statements', noWitnesses: 'No witness statements have been submitted.', falseReport: 'Record a human-confirmed false report', falseReason: 'Evidence supporting this decision', falseConfirm: 'I confirmed this report was intentionally false and documented the evidence for the decision.', falseAction: 'Record false report', falseWarning: 'This decision counts toward the rolling 30-day threshold. The fifth finding suspends the account and flags legal review; it does not automatically contact police.',
     appeals: 'Pending appeals', noAppeals: 'No appeals are waiting.', appeal: 'Review appeal', statement: 'Citizen statement', originalFinding: 'Original finding reason', outcome: 'Appeal outcome', uphold: 'Uphold finding', overturn: 'Overturn finding', appealReason: 'Detailed reason for the decision', decideAppeal: 'Save appeal decision', appealSaved: 'Appeal decision saved.', reviewCase: 'View related case', refresh: 'Reload', previous: 'Previous page', next: 'Next page', page: 'Page', of: 'of',
   },
@@ -61,9 +61,24 @@ export default function ReviewerWorkspace({ lang, staff }: { lang: Lang; staff: 
   const [appealDetail, setAppealDetail] = useState<AppealDetail | null>(null)
   const [notice, setNotice] = useState('')
   const [revealed, setRevealed] = useState<Record<string, string>>({})
-  const urls = useRef<string[]>([])
+  const urls = useRef<Set<string>>(new Set())
+  const pendingReveal = useRef<AbortController | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  function clearEvidence() {
+    pendingReveal.current?.abort()
+    pendingReveal.current = null
+    urls.current.forEach(url => URL.revokeObjectURL(url))
+    urls.current.clear()
+    setRevealed({})
+  }
+
+  function hideEvidence(id: string) {
+    const url = revealed[id]
+    if (url) { URL.revokeObjectURL(url); urls.current.delete(url) }
+    setRevealed(previous => { const next = { ...previous }; delete next[id]; return next })
+  }
 
   async function refreshQueue(offset = queueOffset) {
     const result = await get<{ items: QueueItem[]; total: number }>(`/review/queue?limit=20&offset=${offset}`, staff.token)
@@ -94,7 +109,7 @@ export default function ReviewerWorkspace({ lang, staff }: { lang: Lang; staff: 
     finally { setBusy(false) }
   }
   async function open(id: string) {
-    setError(''); setBusy(true)
+    clearEvidence(); setError(''); setBusy(true)
     try {
       const [d, n, m, c, p, e, w] = await Promise.all([
         get<Detail>(`/review/cases/${id}`, staff.token),
@@ -105,14 +120,13 @@ export default function ReviewerWorkspace({ lang, staff }: { lang: Lang; staff: 
         get<{ items: EvidenceMeta[] }>(`/review/cases/${id}/evidence`, staff.token),
         get<{ items: Witness[] }>(`/review/cases/${id}/witnesses`, staff.token),
       ])
-      urls.current.forEach(url => URL.revokeObjectURL(url)); urls.current = []; setRevealed({})
       setDetail(d); setNotes(n.items); setMessages(m.items); setCategories(c.items); setPredictions(p.items); setEvidence(e.items); setWitnesses(w.items)
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)) }
     finally { setBusy(false) }
   }
   useEffect(() => { if (staff.role === 'reviewer' || staff.role === 'administrator') { setQueueLoading(true); setQueueError(''); void refreshQueue(queueOffset).catch(cause => { setQueue([]); setQueueError(cause instanceof Error ? cause.message : String(cause)) }).finally(() => setQueueLoading(false)) } }, [staff.token, staff.role, queueOffset])
   useEffect(() => { if (staff.role === 'reviewer' || staff.role === 'administrator') void refreshAppeals().catch(cause => setError(cause instanceof Error ? cause.message : String(cause))) }, [staff.token, staff.role])
-  useEffect(() => () => { urls.current.forEach(url => URL.revokeObjectURL(url)) }, [])
+  useEffect(() => () => { pendingReveal.current?.abort(); urls.current.forEach(url => URL.revokeObjectURL(url)); urls.current.clear() }, [])
 
   async function decide(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!detail) return
@@ -170,15 +184,19 @@ export default function ReviewerWorkspace({ lang, staff }: { lang: Lang; staff: 
   async function reveal(item: EvidenceMeta) {
     if (!detail) return
     setBusy(true); setError('')
+    const controller = new AbortController()
+    pendingReveal.current = controller
     try {
-      const response = await fetch(`${API}/api/v1/review/cases/${detail.id}/evidence/${item.id}/reveal`, {
-        method: 'POST', headers: { Authorization: `Bearer ${staff.token}` }, cache: 'no-store',
+      const response = await fetch(`${API}/api/v1/review/cases/${encodeURIComponent(detail.id)}/evidence/${encodeURIComponent(item.id)}/reveal`, {
+        method: 'POST', headers: { Authorization: `Bearer ${staff.token}` }, cache: 'no-store', signal: controller.signal,
       })
       if (!response.ok) throw new Error((await response.json()).detail || 'Reveal failed')
-      const url = URL.createObjectURL(await response.blob())
-      urls.current.push(url); setRevealed(previous => ({ ...previous, [item.id]: url }))
-    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)) }
-    finally { setBusy(false) }
+      const blob = await response.blob()
+      if (controller.signal.aborted) return
+      const url = URL.createObjectURL(blob)
+      urls.current.add(url); setRevealed(previous => ({ ...previous, [item.id]: url }))
+    } catch (cause) { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause)) }
+    finally { if (pendingReveal.current === controller) pendingReveal.current = null; setBusy(false) }
   }
 
   async function recordFalseReport(event: FormEvent<HTMLFormElement>) {
@@ -210,12 +228,12 @@ export default function ReviewerWorkspace({ lang, staff }: { lang: Lang; staff: 
         <button className="secondary" disabled={busy}>{busy ? t.loading : t.decideAppeal}</button>
       </form>
     </section> : detail ? <>
-      <button className="text-button" onClick={() => setDetail(null)}>← {t.back}</button>
+      <button className="text-button" onClick={() => { clearEvidence(); setDetail(null) }}>← {t.back}</button>
       <div className="case-head"><div><small>{detail.complaint_id}</small><h2>{detail.title}</h2></div><span className="status-chip">{detail.severity}</span></div>
       <p className="case-description">{detail.description}</p>
       <p className="meta-line">{detail.status} · {detail.safety_signals}</p>
       <section className="workspace-section"><h3>{t.analyze}</h3><p>{t.analysisNote}</p><button className="secondary" onClick={() => void analyze()} disabled={busy}>{t.analyze}</button>{predictions.length ? <ul className="message-list">{predictions.map(p => <li key={p.id}><strong>{p.label}</strong><small>{p.confidence.toFixed(2)} · {p.provider} {p.model_version} · {p.review_state === 'confirmed' ? t.confirmedPrediction : p.review_state === 'dismissed' ? t.dismissedPrediction : t.pendingPrediction}</small><div className="button-row"><button className="secondary" type="button" disabled={busy || p.review_state === 'confirmed'} onClick={() => void reviewPrediction(p, 'confirmed')}>{t.confirmPrediction}</button><button className="secondary" type="button" disabled={busy || p.review_state === 'dismissed'} onClick={() => void reviewPrediction(p, 'dismissed')}>{t.dismissPrediction}</button></div></li>)}</ul> : <p>{t.noPredictions}</p>}</section>
-      <section className="workspace-section"><h3>{t.evidence}</h3><p>{t.revealNote}</p><ul className="evidence-list">{evidence.map(item => <li key={item.id}><strong>{item.filename}</strong><small>SHA-256 {item.sha256}</small>{item.derivative_available ? <>{revealed[item.id] ? <img className="revealed-evidence" src={revealed[item.id]} alt={item.filename} /> : <button className="secondary" disabled={busy || item.integrity_failed} onClick={() => void reveal(item)}>{t.reveal}</button>}</> : <small>{t.unavailable}</small>}</li>)}</ul></section>
+      <section className="workspace-section"><h3>{t.evidence}</h3><p>{t.revealNote}</p><ul className="evidence-list">{evidence.map(item => <li key={item.id}><strong>{item.filename}</strong><small>SHA-256 {item.sha256}</small>{item.derivative_available ? <>{revealed[item.id] ? <><img className="revealed-evidence" src={revealed[item.id]} alt={item.filename} /><button className="text-button" onClick={() => hideEvidence(item.id)}>{t.hideEvidence}</button></> : <button className="secondary" disabled={busy || item.integrity_failed} onClick={() => void reveal(item)}>{t.reveal}</button>}</> : <small>{t.unavailable}</small>}</li>)}</ul></section>
       <section className="workspace-section"><h3>{t.witnesses}</h3>{witnesses.length ? <ul className="message-list">{witnesses.map(item => <li key={item.id}><strong>{item.label || item.relationship || item.id}</strong><small>{item.status} · {item.truth_attested ? 'truth attested' : 'not attested'} · {item.contact_consent ? 'contact consent granted' : 'no contact consent'}</small>{item.statement && <p>{item.statement}</p>}</li>)}</ul> : <p>{t.noWitnesses}</p>}</section>
       <section className="workspace-section"><h3>{t.decision}</h3><form onSubmit={decide} noValidate>
         <label htmlFor="review-category">{t.category}</label><select id="review-category" name="category_slug"><option value="">{t.none}</option>{categories.map(c => <option value={c.slug} key={c.slug}>{lang === 'bn' ? c.name_bn : c.name_en}</option>)}</select>

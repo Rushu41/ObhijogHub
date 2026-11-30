@@ -154,6 +154,49 @@ test('pilot evidence requires deliberate reveal and hides a failed integrity che
   await expect(card.locator('img')).toHaveCount(0)
 })
 
+test('reviewer can hide a revealed image and releases it when leaving the case', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = URL.revokeObjectURL.bind(URL)
+    URL.revokeObjectURL = url => {
+      document.documentElement.dataset.revokedImages = String(Number(document.documentElement.dataset.revokedImages || 0) + 1)
+      original(url)
+    }
+  })
+  await page.route('**/api/v1/staff/login', route => route.fulfill({ json: { token: 'fictional-reviewer-token', role: 'reviewer', expires_in_seconds: 3600 } }))
+  await page.route('**/api/v1/review/appeals?status=pending', route => route.fulfill({ json: { items: [] } }))
+  await page.route('**/api/v1/review/queue?*', route => route.fulfill({ json: { total: 1, items: [{ id: 'case-1', complaint_id: 'OBH-ONE', title: 'Fictional report', severity: 'Medium', status: 'Submitted', created_at: '2026-11-28T00:00:00Z' }] } }))
+  await page.route('**/api/v1/review/cases/case-1', route => route.fulfill({ json: { id: 'case-1', complaint_id: 'OBH-ONE', title: 'Fictional report', description: 'Fictional case description.', severity: 'Medium', status: 'Submitted', targeted_person: true, safety_signals: '[]', privacy_level: 1, citizen_linked: false, false_report_recorded: false } }))
+  for (const path of ['notes', 'messages', 'witnesses', 'predictions']) await page.route(`**/api/v1/review/cases/case-1/${path}`, route => route.fulfill({ json: { items: [] } }))
+  await page.route('**/api/v1/review/categories', route => route.fulfill({ json: { items: [] } }))
+  await page.route('**/api/v1/review/cases/case-1/evidence', route => route.fulfill({ json: { items: [{ id: 'evidence-one', filename: 'fictional.png', sha256: 'a'.repeat(64), derivative_available: true, integrity_failed: false }] } }))
+  await page.route('**/api/v1/review/cases/case-1/evidence/evidence-one/reveal', route => {
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().headers().authorization).toBe('Bearer fictional-reviewer-token')
+    return route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lXcAAAAASUVORK5CYII=', 'base64') })
+  })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'English', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Staff' }).click()
+  await page.locator('#email').fill('reviewer@example.test')
+  await page.locator('#password').fill('fictional-password')
+  await page.locator('#code').fill('123456')
+  await page.locator('.staff-panel button[type=submit], .staff-panel .form-submit').click()
+  await page.getByRole('button', { name: 'Open' }).click()
+
+  await page.getByRole('button', { name: 'Reveal image deliberately' }).click()
+  await expect(page.locator('.revealed-evidence')).toBeVisible()
+  await page.getByRole('button', { name: 'Hide image' }).click()
+  await expect(page.locator('.revealed-evidence')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => Number(document.documentElement.dataset.revokedImages || 0))).toBe(1)
+
+  await page.getByRole('button', { name: 'Reveal image deliberately' }).click()
+  await expect(page.locator('.revealed-evidence')).toBeVisible()
+  await page.getByRole('button', { name: 'Back to queue' }).click()
+  await expect(page.locator('.revealed-evidence')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => Number(document.documentElement.dataset.revokedImages || 0))).toBe(2)
+})
+
 test('review queue loads the next API page and disables the final next control', async ({ page }) => {
   await page.route('**/api/v1/staff/login', route => route.fulfill({ json: { token: 'fictional-reviewer-token', role: 'reviewer', expires_in_seconds: 3600 } }))
   await page.route('**/api/v1/review/appeals?status=pending', route => route.fulfill({ json: { items: [] } }))
@@ -272,3 +315,56 @@ test('real staff MFA login enforces roles and logout revokes the session', async
   await page.locator('.staff-panel button[type=submit], .staff-panel .form-submit').click()
   await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible()
 })
+
+for (const role of ['administrator', 'reviewer', 'officer'] as const) {
+  test(`${role} workspace fits mobile and tablet widths with reduced motion`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.route('**/api/v1/staff/login', route => route.fulfill({ json: {
+      token: `fictional-${role}-token`, role, expires_in_seconds: 3600,
+    } }))
+    if (role === 'administrator') {
+      await page.route('**/api/v1/admin/units', route => route.fulfill({ json: { items: [{ id: 'unit-1', name: 'Fictional unit', pilot_enabled: false }] } }))
+      await page.route('**/api/v1/admin/audit', route => route.fulfill({ json: { items: [] } }))
+      await page.route('**/api/v1/admin/analytics', route => route.fulfill({ json: { status: {}, severity: {} } }))
+      await page.route('**/api/v1/staff/users', route => route.fulfill({ json: { items: [] } }))
+      await page.route('**/api/v1/support/directory', route => route.fulfill({ json: { items: [] } }))
+    }
+    if (role !== 'officer') {
+      await page.route('**/api/v1/review/queue?*', route => route.fulfill({ json: { items: [], total: 0 } }))
+      await page.route('**/api/v1/review/appeals?status=pending', route => route.fulfill({ json: { items: [] } }))
+    } else {
+      await page.route('**/api/v1/police/queue', route => route.fulfill({ status: 503, json: { detail: 'Police pilot is disabled' } }))
+    }
+
+    for (const width of [360, 768]) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto('/')
+      await page.getByRole('button', { name: 'English', exact: true }).click()
+      await page.getByRole('navigation').getByRole('button', { name: 'Staff' }).click()
+      await page.locator('#email').fill(`${role}@example.test`)
+      await page.locator('#password').fill('fictional-password')
+      await page.locator('#code').fill('123456')
+      await page.locator('.staff-panel button[type=submit], .staff-panel .form-submit').click()
+
+      if (role === 'administrator') {
+        await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible()
+        await expect(page.locator('#admin-email')).toBeVisible()
+        await expect(page.getByRole('heading', { name: 'Review queue' })).toBeVisible()
+      } else if (role === 'reviewer') {
+        await expect(page.getByRole('heading', { name: 'Review queue' })).toBeVisible()
+        await expect(page.getByText('No reports are waiting now.')).toBeVisible()
+      } else {
+        await expect(page.getByRole('heading', { name: 'Police pilot queue' })).toBeVisible()
+        await expect(page.getByText('The pilot is disabled or no unit is configured.', { exact: false })).toBeVisible()
+      }
+
+      expect(await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true)
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('auto')
+      const dimensions = await page.evaluate(() => ({
+        content: document.documentElement.scrollWidth,
+        viewport: document.documentElement.clientWidth,
+      }))
+      expect(dimensions.content, `${role} at ${width}px overflows horizontally`).toBeLessThanOrEqual(dimensions.viewport)
+    }
+  })
+}
