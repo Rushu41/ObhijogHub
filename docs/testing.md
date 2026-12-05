@@ -1,5 +1,11 @@
 # Verification status (28 November 2026)
 
+## Automated verification workflow (5 December 2026)
+
+`.github/workflows/verify.yml` now defines read-only GitHub Actions jobs for API tests and maintained-code lint, pilot HTTP privacy tests, ML suggestion tests, web typecheck/build, all 26 citizen/staff Playwright journeys, and a fresh PostgreSQL 16 migration followed by two seed runs and a row-count assertion. It runs for pull requests and pushes to `main`, plus manual dispatch. No deployment, production credentials, or local `.env` are used. The browser fixture generates disposable keys and fictional data.
+
+Local validation of the workflow: `actionlint 1.7.12` passed; API 42 passed; pilot HTTP 3 passed; ML 7 passed; web build passed; and the combined browser suite passed 26 tests in Chrome. The local Docker daemon was unavailable on this date, so the new PostgreSQL job has **not** been exercised as a GitHub Actions run; the earlier disposable PostgreSQL 16 migration/seed result below remains the only database verification. Confirm all five jobs on the first PR before treating CI as a passing release gate. This workflow does not measure the 60% backend coverage target, audit accessibility or security, or approve live use.
+
 - API: `cd apps/api; .venv/Scripts/python.exe -m pytest -q` — 42 passed, 1 dependency deprecation warning. The test environment needs loopback access for FastAPI TestClient.
 - API lint: `cd apps/api; .venv/Scripts/python.exe -m ruff check app tests` — passed. Repository-wide `ruff check .` reports 44 existing lint findings in historical Alembic migration files; the migrations are owned by Person 1 and must not be auto-formatted by Person 4.
 - ML service: `cd apps/ml-service; .venv/Scripts/python.exe -m pytest -q` — 7 passed, 1 dependency deprecation warning, with loopback access.

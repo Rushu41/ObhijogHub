@@ -1,9 +1,10 @@
-# Person 4 release checklist (draft, 28 November 2026)
+# Person 4 release checklist (draft, updated 5 December 2026)
 
 **Decision: not ready to merge as a completed release or deploy with real victim data.** This checklist records observed checks on `team/staff-release-qa`. A passing student-prototype test is not a privacy, security, accessibility, legal, or partner-workflow approval.
 
 | Gate | Current evidence | Status / next action |
-|---|---|
+|---|---|---|
+| Automated verification | A read-only five-job workflow now covers API, ML, web build, combined browser journeys, and fresh PostgreSQL migration/repeatable seed. `actionlint 1.7.12` and the local test commands passed on 5 December; the local Docker daemon was unavailable. | **Pending remote run.** Confirm each job on the first PR. CI cannot substitute for the manual privacy, security, accessibility, and deployment gates below. |
 | Clean tracked tree | `git ls-files` still includes eight pytest identity/evidence artifacts and five generated API egg-info files. No tracked `plan.md` or real `.env` was found by the filename scan. | **Blocked.** Person 1 owns the tracked artifact cleanup. Inspect contents before removal from Git; ignoring a tracked file is insufficient. Review the complete PR diff for secrets. |
 | Fresh database migration and repeatable seed | A disposable PostgreSQL 16 database migrated to Alembic head `c3f1a7d9e2b4`. Running the demo seed twice left 11 categories, 9 severity rules, and 5 support entries. The temporary container was removed. | **Passed locally.** Managed PostgreSQL deployment remains unverified. |
 | API and ML verification | API: 42 tests passed. ML: 7 tests passed. API `ruff check app tests` passed. Repository-wide `ruff check .` reports 44 findings in historical migrations. | **Partial.** Person 1 should resolve the migration lint policy or fix forward without rewriting migration history. Backend coverage percentage is unmeasured. |

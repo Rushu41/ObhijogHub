@@ -1,0 +1,156 @@
+name: Verify prototype
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API tests and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install API test dependencies
+        run: python -m pip install -e './apps/api[dev]'
+      - name: Test API
+        working-directory: apps/api
+        run: python -m pytest -q
+      - name: Lint maintained API code
+        working-directory: apps/api
+        run: python -m ruff check app tests
+      - name: Test police pilot HTTP boundaries
+        run: python -m pytest -q apps/web/e2e/test_pilot_access.py
+
+  ml:
+    name: ML suggestion tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install ML test dependencies
+        run: python -m pip install -e './apps/ml-service[dev]' 'httpx>=0.27'
+      - name: Test suggestion service
+        working-directory: apps/ml-service
+        run: python -m pytest -q
+
+  web:
+    name: Web typecheck and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install locked web dependencies
+        working-directory: apps/web
+        run: npm ci
+      - name: Check TypeScript
+        working-directory: apps/web
+        run: npm run typecheck
+      - name: Build web application
+        working-directory: apps/web
+        run: npm run build
+
+  browser:
+    name: Citizen and staff browser journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install disposable API fixture
+        run: python -m pip install -e './apps/api[dev]'
+      - name: Install locked web dependencies
+        working-directory: apps/web
+        run: npm ci
+      - name: Install Chromium and system libraries
+        working-directory: apps/web
+        run: npx playwright install --with-deps chromium
+      - name: Run citizen and staff journeys
+        working-directory: apps/web
+        env:
+          E2E_PYTHON: python
+        run: npm run test:e2e
+
+  postgres:
+    name: Fresh PostgreSQL migration and seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: obhijoghub_ci
+          POSTGRES_PASSWORD: local-ci-only
+          POSTGRES_DB: obhijoghub_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U obhijoghub_ci -d obhijoghub_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql+psycopg://obhijoghub_ci:local-ci-only@127.0.0.1:5432/obhijoghub_ci
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install migration dependencies
+        run: python -m pip install -e './apps/api[dev]'
+      - name: Migrate an empty database
+        working-directory: apps/api
+        run: python -m alembic upgrade head
+      - name: Seed twice to check repeatability
+        run: |
+          python scripts/seed_demo_data.py
+          python scripts/seed_demo_data.py
+      - name: Verify seeded counts
+        run: |
+          python - <<'PY'
+          from sqlalchemy import func, select
+          from app.db.session import SessionLocal
+          from app.models import AbuseCategory, SeverityRule, SupportEntry
+
+          with SessionLocal() as db:
+              counts = tuple(
+                  db.scalar(select(func.count()).select_from(model))
+                  for model in (AbuseCategory, SeverityRule, SupportEntry)
+              )
+          assert counts == (11, 9, 5), f"Unexpected seed counts: {counts}"
+          print(f"Repeatable seed counts: {counts}")
+          PY

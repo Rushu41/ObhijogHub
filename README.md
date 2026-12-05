@@ -21,4 +21,4 @@ Optional rule-based demo analysis: install `python -m pip install -e "apps/ml-se
 
 ## Tests and scope
 
-Run `cd apps/api; python -m pytest -q` for API tests with isolated SQLite databases. See [the delivery status](docs/phase-plan.md), [test status](docs/testing.md), and [security limits](docs/security-privacy.md). Never enter real victim data into a demo instance. This prototype has not had a security audit or legal review.
+Run `cd apps/api; python -m pytest -q` for API tests with isolated SQLite databases. The [verification workflow](.github/workflows/verify.yml) runs API, ML, web, browser, and fresh PostgreSQL migration/seed checks on pull requests to `main`; it does not deploy anything. See [the delivery status](docs/phase-plan.md), [test status](docs/testing.md), and [security limits](docs/security-privacy.md). Never enter real victim data into a demo instance. This prototype has not had a security audit or legal review.
