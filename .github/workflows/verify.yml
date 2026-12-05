@@ -23,10 +23,12 @@ jobs:
         with:
           python-version: '3.13'
       - name: Install API test dependencies
-        run: python -m pip install -e './apps/api[dev]'
-      - name: Test API
+        run: python -m pip install -e './apps/api[dev]' 'coverage>=7,<8'
+      - name: Test API with coverage
         working-directory: apps/api
-        run: python -m pytest -q
+        run: |
+          python -m coverage run --source=app -m pytest -q
+          python -m coverage report --fail-under=60
       - name: Lint maintained API code
         working-directory: apps/api
         run: python -m ruff check app tests
