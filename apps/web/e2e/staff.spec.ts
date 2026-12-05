@@ -38,10 +38,10 @@ test('reviewer can inspect and overturn a pending appeal', async ({ page }) => {
 test('administrator can update a support entry and see the saved value', async ({ page }) => {
   let phone = '100'
   await page.route('**/api/v1/staff/login', route => route.fulfill({ json: { token: 'fictional-admin-token', role: 'administrator', expires_in_seconds: 3600 } }))
-  await page.route('**/api/v1/admin/units', route => route.fulfill({ json: { items: [] } }))
-  await page.route('**/api/v1/admin/audit', route => route.fulfill({ json: { items: [] } }))
+  await page.route('**/api/v1/admin/units?*', route => route.fulfill({ json: { items: [] } }))
+  await page.route('**/api/v1/admin/audit?*', route => route.fulfill({ json: { items: [] } }))
   await page.route('**/api/v1/admin/analytics', route => route.fulfill({ json: { status: {}, severity: {} } }))
-  await page.route('**/api/v1/staff/users', route => route.fulfill({ json: { items: [{ id: 'admin-1', email: 'admin@example.test', role: 'administrator', active: true, unit_id: null }] } }))
+  await page.route('**/api/v1/staff/users?*', route => route.fulfill({ json: { items: [{ id: 'admin-1', email: 'admin@example.test', role: 'administrator', active: true, unit_id: null }] } }))
   await page.route('**/api/v1/support/directory', route => route.fulfill({ json: { items: [{ code: 'support-demo', name_en: 'Fictional help', name_bn: 'কাল্পনিক সহায়তা', phone, url: null, source_url: 'https://example.test/source', last_verified_at: '2026-11-28T00:00:00Z' }] } }))
   await page.route('**/api/v1/admin/support/support-demo', async route => {
     expect(route.request().method()).toBe('PUT')
@@ -70,6 +70,64 @@ test('administrator can update a support entry and see the saved value', async (
   await expect(page.getByRole('status').getByText('Support entry saved.')).toBeVisible()
   await page.locator('#admin-support-select').selectOption('support-demo')
   await expect(page.locator('#support-phone')).toHaveValue('109')
+})
+
+test('administrator loads all staff configuration pages and hides the setup secret', async ({ page }) => {
+  const units = Array.from({ length: 42 }, (_, index) => ({ id: `unit-${index + 1}`, name: `Fictional unit ${index + 1}`, pilot_enabled: false }))
+  const staff = Array.from({ length: 22 }, (_, index) => ({ id: `staff-${index + 1}`, email: `person-${index + 1}@example.test`, role: 'reviewer', active: true, unit_id: null }))
+  const audit = Array.from({ length: 22 }, (_, index) => ({ id: index + 1, action: `fictional.action.${index + 1}`, at: '2026-12-05T00:00:00Z', entry_hash: 'a'.repeat(64) }))
+  let created = 0
+  const pageOf = <T,>(url: string, rows: T[]) => {
+    const query = new URL(url).searchParams
+    return { items: rows.slice(Number(query.get('offset')), Number(query.get('offset')) + Number(query.get('limit'))) }
+  }
+  await page.route('**/api/v1/staff/login', route => route.fulfill({ json: { token: 'fictional-admin-token', role: 'administrator', expires_in_seconds: 3600 } }))
+  await page.route('**/api/v1/admin/units?*', route => route.fulfill({ json: pageOf(route.request().url(), units) }))
+  await page.route('**/api/v1/admin/audit?*', route => route.fulfill({ json: pageOf(route.request().url(), audit) }))
+  await page.route('**/api/v1/admin/analytics', route => route.fulfill({ json: { status: {}, severity: {} } }))
+  await page.route('**/api/v1/staff/users?*', route => route.fulfill({ json: pageOf(route.request().url(), staff) }))
+  await page.route('**/api/v1/staff/users', async route => {
+    created += 1
+    expect(route.request().postDataJSON()).toMatchObject({ role: 'officer', unit_id: 'unit-42' })
+    await route.fulfill({ status: 201, json: { id: 'staff-new', email: 'new@example.test', role: 'officer', totp_setup_secret_once: 'FICTIONAL-SETUP-SECRET' } })
+  })
+  await page.route('**/api/v1/support/directory', route => route.fulfill({ json: { items: [] } }))
+  await page.route('**/api/v1/review/queue?*', route => route.fulfill({ json: { items: [], total: 0 } }))
+  await page.route('**/api/v1/review/appeals?status=pending', route => route.fulfill({ json: { items: [] } }))
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'English', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Staff' }).click()
+  await page.locator('#email').fill('admin@example.test')
+  await page.locator('#password').fill('fictional-password')
+  await page.locator('#code').fill('123456')
+  await page.locator('.staff-panel button[type=submit], .staff-panel .form-submit').click()
+  await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Load more units' }).click()
+  await expect(page.locator('#admin-unit option')).toHaveCount(41)
+  await page.getByRole('button', { name: 'Load more units' }).click()
+  await expect(page.locator('#admin-unit option')).toHaveCount(43)
+  await expect(page.getByRole('button', { name: 'Load more units' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Load more staff' }).click()
+  await expect(page.getByText('person-22@example.test')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Load more staff' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Load more audit entries' }).click()
+  await expect(page.getByText('fictional.action.22', { exact: false })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Load more audit entries' })).toHaveCount(0)
+
+  await page.locator('#admin-role').selectOption('officer')
+  await page.locator('#admin-email').fill('new@example.test')
+  await page.locator('#admin-password').fill('fictional-password')
+  await page.getByRole('button', { name: 'Add staff member' }).click()
+  expect(created).toBe(0)
+  await expect(page.locator('#admin-unit')).toHaveAttribute('required', '')
+  await page.locator('#admin-unit').selectOption('unit-42')
+  await page.getByRole('button', { name: 'Add staff member' }).click()
+  await expect(page.getByText('FICTIONAL-SETUP-SECRET')).toBeVisible()
+  expect(created).toBe(1)
+  await page.getByRole('button', { name: 'Hide setup secret' }).click()
+  await expect(page.getByText('FICTIONAL-SETUP-SECRET')).toHaveCount(0)
 })
 
 test('police pilot distinguishes a failed request from a disabled pilot', async ({ page }) => {
@@ -221,6 +279,17 @@ test('review queue loads the next API page and disables the final next control',
   await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled()
   await page.getByRole('button', { name: 'Previous page' }).click()
   await expect(page.getByText('First page case')).toBeVisible()
+  await expect(page.getByText('Filters apply only to reports on this page.', { exact: false })).toBeVisible()
+  await page.locator('#review-filter-severity').selectOption('Low')
+  await expect(page.getByText('No reports on this page match these filters.')).toBeVisible()
+  await page.getByRole('button', { name: 'Next page' }).click()
+  await expect(page.getByText('Last page case')).toBeVisible()
+  await page.locator('#review-filter-query').fill('OBH-FIRST')
+  await expect(page.getByText('No reports on this page match these filters.')).toBeVisible()
+  await page.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(page.getByText('Last page case')).toBeVisible()
+  await page.locator('#review-filter-status').selectOption('Reviewed')
+  await expect(page.getByText('No reports on this page match these filters.')).toBeVisible()
 })
 
 test('review queue offers retry after an API failure', async ({ page }) => {
@@ -323,10 +392,10 @@ for (const role of ['administrator', 'reviewer', 'officer'] as const) {
       token: `fictional-${role}-token`, role, expires_in_seconds: 3600,
     } }))
     if (role === 'administrator') {
-      await page.route('**/api/v1/admin/units', route => route.fulfill({ json: { items: [{ id: 'unit-1', name: 'Fictional unit', pilot_enabled: false }] } }))
-      await page.route('**/api/v1/admin/audit', route => route.fulfill({ json: { items: [] } }))
+      await page.route('**/api/v1/admin/units?*', route => route.fulfill({ json: { items: [{ id: 'unit-1', name: 'Fictional unit', pilot_enabled: false }] } }))
+      await page.route('**/api/v1/admin/audit?*', route => route.fulfill({ json: { items: [] } }))
       await page.route('**/api/v1/admin/analytics', route => route.fulfill({ json: { status: {}, severity: {} } }))
-      await page.route('**/api/v1/staff/users', route => route.fulfill({ json: { items: [] } }))
+      await page.route('**/api/v1/staff/users?*', route => route.fulfill({ json: { items: [] } }))
       await page.route('**/api/v1/support/directory', route => route.fulfill({ json: { items: [] } }))
     }
     if (role !== 'officer') {
