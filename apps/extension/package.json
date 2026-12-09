@@ -1,0 +1,9 @@
+{
+  "name": "obhijoghub-extension",
+  "private": true,
+  "type": "module",
+  "description": "Chrome and Edge extension. This file only lets Node run the unit tests; the browser ignores it.",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}
