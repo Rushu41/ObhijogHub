@@ -33,7 +33,8 @@ from app.services.enforcement import (
     decide_appeal,
     record_false_report,
 )
-from app.services.evidence import read_staff_derivative
+from app.services.evidence import forensic_error_map, forensic_report, read_staff_derivative
+from app.services.forensics import FORENSIC_TYPES
 from app.services.review_response import aware, queue_clock
 from app.services.witnesses import statement_view
 from app.services.workflow import add_note, review_case, send_message
@@ -463,6 +464,7 @@ def evidence_list(
                 "filename": item.original_filename,
                 "sha256": item.sha256,
                 "derivative_available": bool(item.derivative_storage_key),
+                "forensics_available": item.media_type in FORENSIC_TYPES,
                 "integrity_failed": item.integrity_failed,
             }
             for item in items
@@ -482,6 +484,38 @@ def reveal(case_id: str, evidence_id: str, db: DB, user: Reviewer):
         raise HTTPException(409, str(exc))
     return Response(
         derivative,
+        media_type="image/png",
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+def case_evidence(db, case_id: str, evidence_id: str) -> Evidence:
+    row = get_case(db, case_id)
+    item = db.get(Evidence, evidence_id)
+    if not item or item.case_id != row.id:
+        raise HTTPException(404, "Evidence not found")
+    return item
+
+@router.get("/cases/{case_id}/evidence/{evidence_id}/forensics")
+def evidence_forensics(case_id: str, evidence_id: str, db: DB, user: Reviewer):
+    """Signs of manipulation with reasons. No pixels are returned, and each run is audited."""
+    item = case_evidence(db, case_id, evidence_id)
+    try:
+        return {"evidence_id": item.id, **forensic_report(db, item, user.id)}
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+
+
+@router.post("/cases/{case_id}/evidence/{evidence_id}/forensics/error-map")
+def evidence_forensics_map(case_id: str, evidence_id: str, db: DB, user: Reviewer):
+    """The error level map shows image content, so it is a deliberate, audited reveal."""
+    item = case_evidence(db, case_id, evidence_id)
+    try:
+        content = forensic_error_map(db, item, user.id)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+    return Response(
+        content,
         media_type="image/png",
         headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
     )

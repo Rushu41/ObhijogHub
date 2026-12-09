@@ -15,17 +15,34 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.security import _key, utcnow
 from app.models import Case, Evidence
+from app.services import forensics
 from app.services.audit import append_audit
 from app.services.evidence_adapters import request_trusted_timestamp, scan_for_malware
+from app.services.forensic_models import request_model_checks
+from app.services.forensics import AUDIO_TYPES, FORENSIC_TYPES, IMAGE_TYPES
 
 SIGNATURES = {
     "image/png": (b"\x89PNG\r\n\x1a\n", 25 * 1024 * 1024),
     "image/jpeg": (b"\xff\xd8\xff", 25 * 1024 * 1024),
     "application/pdf": (b"%PDF-", 25 * 1024 * 1024),
     "video/mp4": (b"\x00\x00", 100 * 1024 * 1024),
+    # Audio for the voice-clone warning. MP3 and M4A are checked by the rules below.
+    "audio/mpeg": (b"", 25 * 1024 * 1024),
+    "audio/wav": (b"RIFF", 25 * 1024 * 1024),
+    "audio/ogg": (b"OggS", 25 * 1024 * 1024),
+    "audio/mp4": (b"", 25 * 1024 * 1024),
 }
 MAX_EVIDENCE_BYTES = max(limit for _, limit in SIGNATURES.values())
-MEDIA_TYPE_ALIASES = {"image/jpg": "image/jpeg", "image/pjpeg": "image/jpeg"}
+MEDIA_TYPE_ALIASES = {
+    "image/jpg": "image/jpeg",
+    "image/pjpeg": "image/jpeg",
+    "audio/mp3": "audio/mpeg",
+    "audio/x-wav": "audio/wav",
+    "audio/wave": "audio/wav",
+    "audio/vnd.wave": "audio/wav",
+    "audio/x-m4a": "audio/mp4",
+    "audio/m4a": "audio/mp4",
+}
 
 
 class EvidenceTooLarge(ValueError):
@@ -60,7 +77,14 @@ def _valid_content(media_type: str, content: bytes) -> bool:
     signature, limit = SIGNATURES[media_type]
     if not content or len(content) > limit or not content.startswith(signature):
         return False
-    return media_type != "video/mp4" or content[4:8] == b"ftyp"
+    if media_type == "audio/wav":
+        return content[8:12] == b"WAVE"
+    if media_type == "audio/mpeg":
+        # An ID3 tag, or an MPEG audio frame sync (11 set bits).
+        return content.startswith(b"ID3") or (
+            len(content) > 1 and content[0] == 0xFF and content[1] & 0xE0 == 0xE0
+        )
+    return media_type not in ("video/mp4", "audio/mp4") or content[4:8] == b"ftyp"
 
 
 def _sanitised_image(media_type: str, content: bytes) -> bytes | None:
@@ -184,10 +208,55 @@ def read_verified(db: Session, row: Evidence, actor_id: str | None = None) -> by
     return content
 
 
+def analyse_content(row: Evidence, content: bytes) -> dict:
+    """Forensic report for already-verified bytes, including model checks when configured."""
+    kind = "audio" if row.media_type in AUDIO_TYPES else "image"
+    return forensics.analyse(
+        content,
+        row.media_type,
+        row.sha256,
+        row.local_sealed_at,
+        request_model_checks(content, kind),
+    )
+
+
+def forensic_report(db: Session, row: Evidence, actor_id: str | None = None) -> dict:
+    """Run forensics on the hash-verified original; the report never stores the content."""
+    if row.media_type not in FORENSIC_TYPES:
+        return forensics.not_applicable(row.media_type)
+    content = read_verified(db, row, actor_id)
+    try:
+        report = analyse_content(row, content)
+    except forensics.ForensicsUnavailable as exc:
+        raise ValueError(str(exc)) from exc
+    append_audit(db, "evidence.forensics_run", row.id, actor_id)
+    db.commit()
+    return report
+
+
+def forensic_error_map(db: Session, row: Evidence, actor_id: str | None = None) -> bytes:
+    """The error level map shows image content, so callers must treat it as a deliberate reveal."""
+    if row.media_type not in IMAGE_TYPES:
+        raise ValueError("Error level analysis applies to JPEG and PNG images only")
+    content = read_verified(db, row, actor_id)
+    try:
+        result = forensics.error_level_map(content)
+    except forensics.ForensicsUnavailable as exc:
+        raise ValueError(str(exc)) from exc
+    append_audit(db, "evidence.forensics_map_viewed", row.id, actor_id)
+    db.commit()
+    return result
+
+
 def read_staff_derivative(db: Session, row: Evidence, staff_id: str) -> bytes:
+    return read_derivative(db, row, staff_id, "evidence.staff_reveal")
+
+
+def read_derivative(db: Session, row: Evidence, actor_id: str | None, action: str) -> bytes:
+    """Return the verified copy without metadata or location, recording who received it."""
     if not row.derivative_storage_key or not row.derivative_sha256:
         raise ValueError("No sanitised image copy is available")
-    read_verified(db, row, staff_id)
+    read_verified(db, row, actor_id)
     try:
         encrypted = _storage_path(row.derivative_storage_key).read_bytes()
         derivative = AESGCM(_key("evidence_key_base64")).decrypt(
@@ -195,14 +264,14 @@ def read_staff_derivative(db: Session, row: Evidence, staff_id: str) -> bytes:
         )
     except (OSError, ValueError, InvalidTag, RuntimeError) as exc:
         row.integrity_failed = True
-        append_audit(db, "evidence.derivative_failed", row.id, staff_id)
+        append_audit(db, "evidence.derivative_failed", row.id, actor_id)
         db.commit()
         raise ValueError("Sanitised copy cannot be verified") from exc
     if hashlib.sha256(derivative).hexdigest() != row.derivative_sha256:
         row.integrity_failed = True
-        append_audit(db, "evidence.derivative_failed", row.id, staff_id)
+        append_audit(db, "evidence.derivative_failed", row.id, actor_id)
         db.commit()
         raise ValueError("Sanitised copy hash mismatch")
-    append_audit(db, "evidence.staff_reveal", row.id, staff_id)
+    append_audit(db, action, row.id, actor_id)
     db.commit()
     return derivative
