@@ -125,6 +125,7 @@ def reopen(db: Session, case: Case, reason: str) -> None:
         raise ValueError("The 30-day reopening period has ended")
     add_event(db, case, "Submitted", "victim", None, reason.strip())
     case.closed_at = None
+    case.review_clock_started_at = utcnow()
     db.commit()
 
 

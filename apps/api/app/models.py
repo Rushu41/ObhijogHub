@@ -13,6 +13,7 @@ from sqlalchemy import (
     LargeBinary,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -156,6 +157,9 @@ class Case(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=now, nullable=False
     )
+    review_clock_started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now, nullable=False
+    )
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     access: Mapped["CaseAccess"] = relationship(back_populates="case", uselist=False)
 
@@ -276,6 +280,45 @@ class SeverityRule(Base):
     severity: Mapped[str] = mapped_column(String(10), nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+
+
+class ReviewResponseTarget(Base):
+    __tablename__ = "review_response_targets"
+    __table_args__ = (CheckConstraint("minutes BETWEEN 15 AND 10080"),)
+    severity: Mapped[str] = mapped_column(String(10), primary_key=True)
+    minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_by_staff_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("staff_users.id"), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, nullable=False)
+
+
+class ReviewResponseTargetChange(Base):
+    __tablename__ = "review_response_target_changes"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    severity: Mapped[str] = mapped_column(String(10), nullable=False)
+    previous_minutes: Mapped[int | None] = mapped_column(Integer)
+    new_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    reason: Mapped[str] = mapped_column(String(500), nullable=False)
+    changed_by_staff_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("staff_users.id"), nullable=False
+    )
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, nullable=False)
+
+
+class ReviewEscalation(Base):
+    __tablename__ = "review_escalations"
+    __table_args__ = (
+        UniqueConstraint("case_id", "review_clock_started_at"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    case_id: Mapped[str] = mapped_column(String(36), ForeignKey("cases.id"), nullable=False)
+    review_clock_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    escalated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, nullable=False)
+    triggered_by_staff_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("staff_users.id"), nullable=False
+    )
 
 
 class AbuseCategory(Base):
