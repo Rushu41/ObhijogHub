@@ -22,6 +22,13 @@ CATEGORIES = [
     ("impersonation", "Impersonation", "পরিচয় নকল"),
     ("hacking", "Hacking", "অ্যাকাউন্টে অনধিকার প্রবেশ"),
     ("cyberstalking", "Cyberstalking", "অনলাইন অনুসরণ"),
+    # The requirements ask for 16 types but name only the 11 above. These 5 complete the set; they
+    # match the browser extension's on-device suggestions (apps/extension/data/labels.json).
+    ("extortion", "Extortion", "টাকা আদায়ের হুমকি"),
+    ("defamation", "Defamation and rumours", "মানহানি ও গুজব"),
+    ("body_shaming", "Body shaming", "শরীর নিয়ে কটূক্তি"),
+    ("self_harm_incitement", "Urging self-harm", "আত্মহত্যায় প্ররোচনা"),
+    ("child_grooming", "Child grooming", "শিশুকে প্রলুব্ধ করা"),
 ]
 RULES = [
     ("threat_to_life", "Critical"),
@@ -99,5 +106,6 @@ with SessionLocal() as db:
             )
     db.commit()
 print(
-    "Seeded 11 categories, 9 severity rules, 5 source-attributed support entries; no personal data."
+    f"Seeded {len(CATEGORIES)} categories, {len(RULES)} severity rules, "
+    f"{len(SUPPORT)} source-attributed support entries; no personal data."
 )
