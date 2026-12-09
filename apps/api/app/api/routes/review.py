@@ -1,12 +1,14 @@
+from datetime import timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
+from sqlalchemy import and_, false, func, not_, or_, select
 from sqlalchemy import case as sql_case
-from sqlalchemy import func, select
 
 from app.api.deps import DB, require_role
+from app.core.security import utcnow
 from app.models import (
     AbuseCategory,
     AbusePrediction,
@@ -77,6 +79,10 @@ def queue(
     user: Reviewer,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
+    q: Annotated[str | None, Query(max_length=80)] = None,
+    severity: Literal["Critical", "High", "Medium", "Low"] | None = None,
+    status: Literal["Submitted", "Reviewed"] | None = None,
+    overdue: bool | None = None,
 ):
     severity_rank = sql_case(
         (Case.severity == "Critical", 0),
@@ -84,12 +90,33 @@ def queue(
         (Case.severity == "Medium", 2),
         else_=3,
     )
+    targets = {row.severity: row for row in db.scalars(select(ReviewResponseTarget))}
     query = select(Case).where(Case.status.in_(["Submitted", "Reviewed"]))
+    if status:
+        query = query.where(Case.status == status)
+    if severity:
+        query = query.where(Case.severity == severity)
+    term = (q or "").strip()
+    if term:
+        pattern = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        query = query.where(
+            or_(
+                Case.title.ilike(pattern, escape="\\"),
+                Case.complaint_id.ilike(pattern, escape="\\"),
+            )
+        )
+    if overdue is not None:
+        now = utcnow()
+        due_now = [
+            and_(Case.severity == name, Case.review_clock_started_at <= now - timedelta(minutes=target.minutes))
+            for name, target in targets.items()
+        ]
+        overdue_clause = and_(Case.status == "Submitted", or_(*due_now)) if due_now else false()
+        query = query.where(overdue_clause if overdue else not_(overdue_clause))
     rows = db.scalars(
         query.order_by(severity_rank, Case.created_at).limit(limit).offset(offset)
     ).all()
     total = db.scalar(select(func.count()).select_from(query.subquery()))
-    targets = {row.severity: row for row in db.scalars(select(ReviewResponseTarget))}
     escalations = {}
     if rows:
         for record in db.scalars(select(ReviewEscalation).where(ReviewEscalation.case_id.in_([row.id for row in rows]))):
