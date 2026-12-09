@@ -153,6 +153,6 @@ jobs:
                   db.scalar(select(func.count()).select_from(model))
                   for model in (AbuseCategory, SeverityRule, SupportEntry)
               )
-          assert counts == (11, 9, 5), f"Unexpected seed counts: {counts}"
+          assert counts == (16, 9, 5), f"Unexpected seed counts: {counts}"
           print(f"Repeatable seed counts: {counts}")
           PY
