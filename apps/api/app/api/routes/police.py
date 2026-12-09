@@ -11,7 +11,8 @@ from app.core.config import settings
 from app.core.security import utcnow
 from app.models import Case, Evidence, StaffUnit, StaffUser, WitnessInvite
 from app.services.consent import disclose
-from app.services.evidence import read_staff_derivative
+from app.services.evidence import forensic_error_map, forensic_report, read_staff_derivative
+from app.services.forensics import FORENSIC_TYPES
 from app.services.witnesses import reveal_contact, statement_view
 from app.services.workflow import add_event
 
@@ -160,6 +161,7 @@ def evidence_list(
                 "filename": item.original_filename,
                 "sha256": item.sha256,
                 "derivative_available": bool(item.derivative_storage_key),
+                "forensics_available": item.media_type in FORENSIC_TYPES,
             }
             for item in items
         ]
@@ -217,3 +219,39 @@ def witness_contact(case_id: str, witness_id: str, db: DB, user: Officer):
     witness.officer_contacted_at = utcnow()
     db.commit()
     return {"contact": contact, "consent": True}
+
+
+def assigned_evidence(db, user: StaffUser, case_id: str, evidence_id: str) -> Evidence:
+    pilot_unit(user, db)
+    row = db.get(Case, case_id)
+    if not row or row.routed_unit_id != user.unit_id or row.assigned_staff_id != user.id:
+        raise HTTPException(403, "Officer is not assigned")
+    item = db.get(Evidence, evidence_id)
+    if not item or item.case_id != row.id:
+        raise HTTPException(404, "Evidence not found")
+    return item
+
+
+@router.get("/cases/{case_id}/evidence/{evidence_id}/forensics")
+def evidence_forensics(case_id: str, evidence_id: str, db: DB, user: Officer):
+    """Signs of manipulation with reasons. No pixels are returned, and each run is audited."""
+    item = assigned_evidence(db, user, case_id, evidence_id)
+    try:
+        return {"evidence_id": item.id, **forensic_report(db, item, user.id)}
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+
+
+@router.post("/cases/{case_id}/evidence/{evidence_id}/forensics/error-map")
+def evidence_forensics_map(case_id: str, evidence_id: str, db: DB, user: Officer):
+    """The error level map shows image content, so it is a deliberate, audited reveal."""
+    item = assigned_evidence(db, user, case_id, evidence_id)
+    try:
+        content = forensic_error_map(db, item, user.id)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+    return Response(
+        content,
+        media_type="image/png",
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )

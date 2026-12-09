@@ -12,6 +12,9 @@ from app.services.evidence import (
     MAX_EVIDENCE_BYTES,
     EvidenceTooLarge,
     find_duplicate,
+    forensic_error_map,
+    forensic_report,
+    read_derivative,
     read_verified,
     seal,
 )
@@ -19,6 +22,7 @@ from app.services.evidence_adapters import (
     MALWARE_SCAN_NOT_CONFIGURED,
     TIMESTAMP_LOCAL_ONLY,
 )
+from app.services.forensics import FORENSIC_TYPES
 
 router = APIRouter(prefix="/evidence", tags=["evidence"])
 
@@ -39,6 +43,8 @@ def metadata(row: Evidence):
         ),
         "malware_scan_status": MALWARE_SCAN_NOT_CONFIGURED,
         "integrity_failed": row.integrity_failed,
+        "forensics_available": row.media_type in FORENSIC_TYPES,
+        "sanitised_copy_available": bool(row.derivative_storage_key),
     }
 
 
@@ -102,6 +108,51 @@ def download(evidence_id: str, payload: CaseCredentials, db: DB):
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+def _case_evidence(db, evidence_id: str, payload: CaseCredentials) -> Evidence:
+    case = require_case(db, payload)
+    row = db.get(Evidence, evidence_id)
+    if not row or row.case_id != case.id:
+        raise HTTPException(404, "Evidence not found")
+    return row
+
+
+def _png(content: bytes) -> Response:
+    return Response(
+        content,
+        media_type="image/png",
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.post("/{evidence_id}/forensics")
+def forensics(evidence_id: str, payload: CaseCredentials, db: DB):
+    """Signs of manipulation with reasons and a plain-Bangla summary for the victim."""
+    row = _case_evidence(db, evidence_id, payload)
+    try:
+        return {"evidence_id": row.id, **forensic_report(db, row)}
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+
+
+@router.post("/{evidence_id}/forensics/error-map")
+def forensics_error_map(evidence_id: str, payload: CaseCredentials, db: DB):
+    row = _case_evidence(db, evidence_id, payload)
+    try:
+        return _png(forensic_error_map(db, row))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+
+
+@router.post("/{evidence_id}/sanitised")
+def sanitised_copy(evidence_id: str, payload: CaseCredentials, db: DB):
+    """A copy without metadata or location, safe for the victim to use in a reverse image search."""
+    row = _case_evidence(db, evidence_id, payload)
+    try:
+        return _png(read_derivative(db, row, None, "evidence.victim_sanitised_copy"))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
 
 
 @router.post("/certificate")
