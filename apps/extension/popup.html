@@ -1,2 +1,25 @@
-<!doctype html><html lang="bn"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>অভিযোগহাব ক্যাপচার</title><link rel="stylesheet" href="popup.css"></head>
-<body><main><h1>অভিযোগহাব</h1><p>আপনি ক্লিক করলে শুধু বর্তমান ট্যাবের দৃশ্য ও নির্বাচিত লেখা ধরা হবে।</p><button id="capture">বর্তমান ট্যাব ধরুন</button><p id="status" role="status"></p><section id="result" hidden><dl><dt>উৎস</dt><dd id="source"></dd><dt>সময়</dt><dd id="time"></dd><dt>দৃশ্যমান প্রোফাইল লিংক</dt><dd id="profile"></dd></dl><label for="context">নির্বাচিত লেখা ও আশপাশের প্রসঙ্গ (সম্পাদনা করুন)</label><textarea id="context" rows="7"></textarea><button id="ocr" type="button">ডিভাইসে OCR চেষ্টা করুন</button><p class="hint">ছবিতে পথচারী বা অন্য ব্যক্তির তথ্য ঢাকতে নিচে বাক্স আঁকুন। OCR না চললে লেখা নিজে নির্বাচন বা লিখুন।</p><canvas id="preview"></canvas><button id="reset" type="button">ঢাকা অংশগুলো মুছুন</button><label class="approve"><input id="approve" type="checkbox">এই সম্পাদিত ছবি সংরক্ষণে আমি সম্মত</label><button id="download" type="button" disabled>অনুমোদিত ছবি ও তথ্য ডাউনলোড</button></section></main><script src="popup.js"></script></body></html>
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="appName">অভিযোগহাব</title>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="popup">
+    <div class="brand-row">
+      <h1 data-i18n="appName">অভিযোগহাব</h1>
+      <button id="lang" type="button" class="link-button" data-i18n="switchLanguage" data-i18n-label="switchLanguageLabel">English</button>
+    </div>
+    <p data-i18n="popupLead"></p>
+    <p class="hint" data-i18n="popupTip"></p>
+    <button id="capture" type="button" class="primary" data-i18n="captureButton">এই পেজটি ধরে রাখুন</button>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p class="hint" data-i18n="shortcut"></p>
+    <p class="hint" data-i18n="privacyNote"></p>
+  </main>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

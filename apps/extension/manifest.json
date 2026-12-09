@@ -1,8 +1,26 @@
 {
   "manifest_version": 3,
-  "name": "Obhijughub Capture (prototype)",
-  "version": "0.1.0",
-  "description": "User-triggered evidence capture. Content stays on this device until you approve a download.",
-  "permissions": ["activeTab", "scripting"],
-  "action": { "default_title": "Capture with Obhijughub", "default_popup": "popup.html" }
+  "name": "__MSG_name__",
+  "description": "__MSG_description__",
+  "version": "1.0.0",
+  "default_locale": "bn",
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsy1uXaVca8X9HyPMTeYgxCTXFSeqBjds6RCM3jeb0/jVB+l3hslb4QizF2yEsXC5FF14m98q0mFkUegtDYs3IZXBTTq9j2uyjhcX5469yXx69WZmwPJ9NKmOR+wfTkDxsySKafGf+q2YWooOXOzphCTx3UkbJPG6BExnn2QQ5qQekjZhuj+NwdEz4XY6Z7X8UU89jeUIlhs1vBCntLdEadkCNr7mQy6KvCXkiNrXPhSdj8HiGBxJWvwtXlWGP24UtoLQMB4xVC418CANGvSF0bFi3yeUOH1AHWb/VACwxy+LHKJc6pzhuMXYIShXCX0TlNWLeDj0dAEWkawNkpbWXwIDAQAB",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": {
+    "default_title": "__MSG_action__",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  },
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+O" }, "description": "Open ObhijogHub Capture" }
+  },
+  "externally_connectable": {
+    "matches": ["https://web-sigma-six-yaayevjq50.vercel.app/*", "http://localhost/*", "http://127.0.0.1/*"]
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self'; img-src 'self' data: blob:; worker-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  }
 }
