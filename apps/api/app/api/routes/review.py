@@ -17,6 +17,8 @@ from app.models import (
     FalseReportAppeal,
     FalseReportFinding,
     ReviewDecision,
+    ReviewEscalation,
+    ReviewResponseTarget,
     StaffUser,
     WitnessInvite,
 )
@@ -30,6 +32,7 @@ from app.services.enforcement import (
     record_false_report,
 )
 from app.services.evidence import read_staff_derivative
+from app.services.review_response import aware, queue_clock
 from app.services.witnesses import statement_view
 from app.services.workflow import add_note, review_case, send_message
 
@@ -86,6 +89,11 @@ def queue(
         query.order_by(severity_rank, Case.created_at).limit(limit).offset(offset)
     ).all()
     total = db.scalar(select(func.count()).select_from(query.subquery()))
+    targets = {row.severity: row for row in db.scalars(select(ReviewResponseTarget))}
+    escalations = {}
+    if rows:
+        for record in db.scalars(select(ReviewEscalation).where(ReviewEscalation.case_id.in_([row.id for row in rows]))):
+            escalations[(record.case_id, aware(record.review_clock_started_at))] = record
     return {
         "total": total,
         "items": [
@@ -96,6 +104,11 @@ def queue(
                 "severity": row.severity,
                 "status": row.status,
                 "created_at": row.created_at,
+                **queue_clock(
+                    row,
+                    targets.get(row.severity),
+                    escalations.get((row.id, aware(row.review_clock_started_at))) if row.status == "Submitted" else None,
+                ),
             }
             for row in rows
         ],
@@ -105,6 +118,11 @@ def queue(
 @router.get("/cases/{case_id}")
 def detail(case_id: str, db: DB, user: Reviewer):
     row = get_case(db, case_id)
+    target = db.get(ReviewResponseTarget, row.severity)
+    escalation = db.scalar(select(ReviewEscalation).where(
+        ReviewEscalation.case_id == row.id,
+        ReviewEscalation.review_clock_started_at == row.review_clock_started_at,
+    )) if row.status == "Submitted" else None
     decisions = db.scalars(
         select(ReviewDecision)
         .where(ReviewDecision.case_id == row.id)
@@ -117,6 +135,7 @@ def detail(case_id: str, db: DB, user: Reviewer):
         "description": row.description,
         "severity": row.severity,
         "status": row.status,
+        **queue_clock(row, target, escalation),
         "targeted_person": row.targeted_person,
         "safety_signals": row.safety_signals,
         "privacy_level": row.privacy_level,

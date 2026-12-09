@@ -7,11 +7,14 @@ from sqlalchemy import func, select
 
 from app.api.deps import DB, require_role
 from app.core.config import settings
+from app.core.security import utcnow
 from app.models import (
     AbuseCategory,
     AuditLog,
     Case,
     LegalRule,
+    ReviewResponseTarget,
+    ReviewResponseTargetChange,
     SeverityRule,
     StaffUnit,
     StaffUser,
@@ -19,6 +22,7 @@ from app.models import (
 )
 from app.services.audit import append_audit
 from app.services.drafts import latest_draft
+from app.services.review_response import SEVERITIES, run_escalation_sweep
 from app.services.severity import CRITICAL, VALID_SIGNALS
 from app.services.workflow import add_event
 
@@ -65,6 +69,54 @@ class CategoryIn(BaseModel):
     name_en: str = Field(min_length=3, max_length=120)
     name_bn: str = Field(min_length=3, max_length=120)
     active: bool = True
+
+
+class ResponseTargetIn(BaseModel):
+    minutes: int = Field(ge=15, le=10080)
+    reason: str = Field(min_length=10, max_length=500)
+
+
+@router.get("/review-response-targets")
+def review_response_targets(db: DB, admin: Admin):
+    configured = {row.severity: row for row in db.scalars(select(ReviewResponseTarget))}
+    return {
+        "items": [
+            {"severity": severity, "minutes": configured[severity].minutes if severity in configured else None}
+            for severity in SEVERITIES
+        ],
+        "note": "Unconfigured severities have no review deadline. Changes apply to pending reports.",
+    }
+
+
+@router.put("/review-response-targets/{severity}")
+def review_response_target_update(severity: str, payload: ResponseTargetIn, db: DB, admin: Admin):
+    if severity not in SEVERITIES:
+        raise HTTPException(404, "Unknown severity")
+    if len(payload.reason.strip()) < 10:
+        raise HTTPException(400, "A meaningful change reason is required")
+    row = db.get(ReviewResponseTarget, severity)
+    previous = row.minutes if row else None
+    if previous == payload.minutes:
+        return {"severity": severity, "minutes": payload.minutes}
+    if row is None:
+        row = ReviewResponseTarget(severity=severity, minutes=payload.minutes, updated_by_staff_id=admin.id)
+        db.add(row)
+    else:
+        row.minutes = payload.minutes
+        row.updated_by_staff_id = admin.id
+        row.updated_at = utcnow()
+    db.add(ReviewResponseTargetChange(
+        severity=severity, previous_minutes=previous, new_minutes=payload.minutes,
+        reason=payload.reason.strip(), changed_by_staff_id=admin.id,
+    ))
+    append_audit(db, "review_response_target.updated", severity, admin.id)
+    db.commit()
+    return {"severity": severity, "minutes": payload.minutes}
+
+
+@router.post("/review-escalations/run")
+def review_escalations_run(db: DB, admin: Admin):
+    return run_escalation_sweep(db, admin)
 
 
 @router.post("/units", status_code=201)

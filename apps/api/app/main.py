@@ -16,7 +16,7 @@ app = FastAPI(title="Obhijughub API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings().allowed_frontend_origins(),
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PUT"],
     allow_headers=["Authorization", "Content-Type"],
 )
 app.include_router(cases_router, prefix="/api/v1")
