@@ -1,0 +1,11 @@
+{
+ "name": {
+  "message": "ObhijogHub Capture"
+ },
+ "description": {
+  "message": "Captures evidence from the page you are viewing, only when you click. Nothing is sent until you approve."
+ },
+ "action": {
+  "message": "Capture this page"
+ }
+}
