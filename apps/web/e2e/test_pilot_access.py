@@ -158,6 +158,7 @@ def test_assigned_officer_evidence_access_and_integrity(pilot):
             "filename": "capture.png",
             "sha256": evidence.sha256,
             "derivative_available": True,
+            "forensics_available": True,
         }
     ]
     shown = client.post(reveal, headers=assigned_headers)
