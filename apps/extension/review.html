@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="reviewTitle">ক্যাপচার যাচাই করুন</title>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="review.css">
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skipLink">মূল অংশে যান</a>
+  <header class="top">
+    <strong data-i18n="appName">অভিযোগহাব</strong>
+    <span class="hint" data-i18n="privacyNote"></span>
+    <button id="lang" type="button" class="link-button" data-i18n="switchLanguage" data-i18n-label="switchLanguageLabel">English</button>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="intro" aria-labelledby="title">
+      <h1 id="title" data-i18n="reviewTitle">ক্যাপচার যাচাই করুন</h1>
+      <p data-i18n="reviewLead"></p>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <p id="timing" class="hint"></p>
+      <dl class="facts">
+        <div><dt data-i18n="pageTitle"></dt><dd id="fact-title"></dd></div>
+        <div><dt data-i18n="address"></dt><dd id="fact-url"></dd></div>
+        <div><dt data-i18n="capturedAt"></dt><dd id="fact-time"></dd></div>
+        <div><dt data-i18n="textSource"></dt><dd id="fact-source"></dd></div>
+      </dl>
+      <p class="note" data-i18n="aiNote"></p>
+    </section>
+
+    <div class="layout">
+      <section class="picture panel" aria-labelledby="picture-title">
+        <h2 id="picture-title" data-i18n="pictureTitle">ছবি</h2>
+        <fieldset class="modes">
+          <legend data-i18n="toolMode"></legend>
+          <label><input type="radio" name="mode" value="blur" checked> <span data-i18n="modeBlur"></span></label>
+          <label><input type="radio" name="mode" value="mark"> <span data-i18n="modeMark"></span></label>
+        </fieldset>
+        <div class="toolbar">
+          <button id="undo" type="button" data-i18n="undo" disabled>Undo</button>
+          <button id="redo" type="button" data-i18n="redo" disabled>Redo</button>
+          <button id="clear-blur" type="button" data-i18n="clearBlur" disabled>Remove all blur</button>
+          <span id="blur-count" class="hint"></span>
+        </div>
+        <p class="faces"><span id="face-status" class="hint" aria-live="polite"></span> <button id="blur-faces" type="button" hidden></button></p>
+        <label class="check hide-others"><input id="hide-others" type="checkbox" checked> <span id="hide-others-text"></span></label>
+        <p id="canvas-help" class="hint" data-i18n="canvasHelp"></p>
+        <div class="canvas-wrap">
+          <canvas id="canvas" tabindex="0" data-i18n-label="canvasLabel" aria-describedby="canvas-help"></canvas>
+        </div>
+        <p id="canvas-status" class="sr-only" aria-live="polite"></p>
+        <button id="ocr-more" type="button" data-i18n="readOcrToo" hidden>OCR</button>
+      </section>
+
+      <div class="side">
+        <section class="panel" aria-labelledby="flagged-title">
+          <h2 id="flagged-title" data-i18n="flaggedTitle">চিহ্নিত মেসেজ</h2>
+          <div id="flagged"></div>
+          <details id="others">
+            <summary id="others-title"></summary>
+            <ul id="other-list" class="plain"></ul>
+          </details>
+          <form id="manual" class="manual">
+            <label for="manual-text" data-i18n="addManualLabel"></label>
+            <textarea id="manual-text" rows="3"></textarea>
+            <button type="submit" data-i18n="addManualButton">Add</button>
+          </form>
+        </section>
+
+        <section class="panel" aria-labelledby="context-title">
+          <h2 id="context-title" data-i18n="contextTitle"></h2>
+          <label for="context-count" data-i18n="contextCount"></label>
+          <select id="context-count">
+            <option value="3">3</option>
+            <option value="4" selected>4</option>
+            <option value="5">5</option>
+          </select>
+          <p class="hint" data-i18n="contextHelp"></p>
+          <p id="context-note" class="hint"></p>
+          <ul id="context-list" class="plain"></ul>
+        </section>
+
+        <section class="panel send" aria-labelledby="send-title">
+          <h2 id="send-title" data-i18n="sendTitle"></h2>
+          <p class="hint" data-i18n="prepareHelp"></p>
+          <button id="prepare" type="button" class="primary" data-i18n="prepare">Prepare</button>
+          <p id="package-status" role="status" aria-live="polite"></p>
+          <div id="package" hidden>
+            <p id="package-counts"></p>
+            <dl class="facts">
+              <div><dt data-i18n="hash"></dt><dd><code id="package-hash"></code></dd></div>
+              <div><dt data-i18n="size"></dt><dd id="package-size"></dd></div>
+            </dl>
+            <label class="check"><input id="approve" type="checkbox"> <span data-i18n="approve"></span></label>
+            <fieldset class="target">
+              <legend data-i18n="target"></legend>
+              <label><input type="radio" name="target" value="production" checked> <span data-i18n="targetProduction"></span></label>
+              <label><input type="radio" name="target" value="local"> <span data-i18n="targetLocal"></span></label>
+              <div id="local-row" hidden>
+                <label for="local-url" data-i18n="localUrl"></label>
+                <input id="local-url" type="url" value="http://localhost:5173" spellcheck="false">
+              </div>
+            </fieldset>
+            <div class="actions">
+              <button id="send" type="button" class="primary" data-i18n="send" disabled>Send</button>
+              <button id="download" type="button" data-i18n="download" disabled>Download</button>
+            </div>
+          </div>
+          <p id="send-status" role="status" aria-live="polite"></p>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script src="vendor/tesseract/tesseract.min.js"></script>
+  <script type="module" src="review.js"></script>
+</body>
+</html>
