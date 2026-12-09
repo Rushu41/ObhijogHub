@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, exposureApi, type ExposureAlertItem, type ExposureResult, type MonitoredDomainItem, type MonitoredEmailItem } from './api'
 import { exposureText, type Lang } from './locales'
 import { Form } from './Feedback'
+import PasswordChecker from './PasswordChecker'
 
 type Props = { lang: Lang; token: string; accountEmail: string }
 
@@ -143,6 +144,8 @@ export default function ExposureCheck({ lang, token, accountEmail }: Props) {
       </>}
       <p className="hint">{result.attribution} <a href={result.attribution_url} target="_blank" rel="noreferrer">xposedornot.com ↗</a></p>
     </section>}
+
+    <PasswordChecker lang={lang} />
 
     <section className="workspace-section">
       <h2>{t.monitoring}</h2>
