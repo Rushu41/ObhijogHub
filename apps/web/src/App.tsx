@@ -17,8 +17,9 @@ const PoliceWorkspace = lazy(() => import('./PoliceWorkspace'))
 const AdminWorkspace = lazy(() => import('./AdminWorkspace'))
 const HeroScene = lazy(() => import('./HeroScene'))
 const ExposureCheck = lazy(() => import('./ExposureCheck'))
+const CaptureImport = lazy(() => import('./CaptureImport'))
 
-type View = 'home' | 'citizen' | 'onboarding' | 'report' | 'created' | 'track' | 'witness' | 'staff' | 'exposure'
+type View = 'home' | 'citizen' | 'onboarding' | 'report' | 'created' | 'track' | 'witness' | 'staff' | 'exposure' | 'capture'
 
 function Shield() {
   return <div className="hero-scene"><div className="scene-fallback"><div className="scene-fallback-shield"><span>✓</span></div></div></div>
@@ -49,6 +50,8 @@ export default function App() {
     const route = window.location.hash.slice(1)
     if (route === 'report') return 'citizen'
     if (route === 'exposure') return 'citizen'
+    // The browser extension opens #capture=<one-time id> to hand over approved evidence.
+    if (route.startsWith('capture')) return 'capture'
     return route === 'track' || route === 'witness' || route === 'staff' ? route : 'home'
   })
   const [postLoginView, setPostLoginView] = useState<View | null>(() => window.location.hash.slice(1) === 'exposure' ? 'exposure' : null)
@@ -318,6 +321,8 @@ export default function App() {
       {view === 'onboarding' && citizen && <CitizenOnboarding lang={lang} session={citizen} onComplete={() => { if (renderGeneration !== generation.current) return; setCitizen({ ...citizen, onboarding_required: false }); setView('report') }} />}
 
       {view === 'witness' && <WitnessPortal lang={lang} />}
+
+      {view === 'capture' && <Suspense fallback={<p role="status">{ui[lang].loading}</p>}><CaptureImport lang={lang} /></Suspense>}
 
       {view === 'exposure' && citizen && <Suspense fallback={<p role="status">{ui[lang].loading}</p>}>
         <ExposureCheck lang={lang} token={citizen.token} accountEmail={citizen.email} />

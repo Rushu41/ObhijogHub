@@ -1,0 +1,575 @@
+{
+ "version": "2026.12-1",
+ "note": "Development word lists for on-device suggestions. Each entry is [regular expression, weight 0-1]. Weights are hand-set, not learned, and the scores are not calibrated. Text is lower-cased, NFC-normalised, Bangla digits become 0-9 and zero-width joiners are removed before matching.",
+ "rules": {
+  "threats": [
+   [
+    "মেরে ?ফেল(ব|বো|মু|বে|ুম)",
+    0.85
+   ],
+   [
+    "(তোকে|তোরে|তরে|তোমাকে|তোমারে) ?(মারব|মারবো|মারমু|মারুম|পেটাব|পেটাবো|পিটাব)",
+    0.75
+   ],
+   [
+    "খুন ?কর(ব|বো|মু|ে ফেলব)",
+    0.9
+   ],
+   [
+    "জানে ?মের",
+    0.85
+   ],
+   [
+    "(তোকে|তোরে|তরে|তোমাকে|তোর ?জীবন) ?শেষ ?কর(ে ?দে|ে ?দি|ব|বো|মু)",
+    0.8
+   ],
+   [
+    "এসিড ?(মার|ছুঁড়|ছুড়|ঢাল|দিয়ে)",
+    0.95
+   ],
+   [
+    "তুলে ?নি(য়|)ে ?যা(ব|বো|মু)",
+    0.85
+   ],
+   [
+    "(তোকে|তোরে|তরে|তোমাকে|তোমারে) ?(দেখে ?নে(ব|বো)|দেইখা ?নিমু)",
+    0.7
+   ],
+   [
+    "(লাশ|লাস) ?(ফেলে ?দে|পড়ে ?থাক|পাবি)",
+    0.9
+   ],
+   [
+    "(তোকে|তোরে|তরে|তোমাকে|তোমারে) ?কেটে",
+    0.85
+   ],
+   [
+    "(ধর্ষণ|রেপ) ?কর(ব|বো|মু)",
+    0.95
+   ],
+   [
+    "\\bmere ?fel(bo|mu|ben|e dibo)\\b",
+    0.85
+   ],
+   [
+    "\\b(marbo|marmu|petabo)\\b",
+    0.55
+   ],
+   [
+    "\\bkhun ?kor(bo|mu|e felbo)\\b",
+    0.9
+   ],
+   [
+    "\\bjane ?mer",
+    0.85
+   ],
+   [
+    "\\bacid ?(marbo|mere|chu[rd]bo|dibo|throw)",
+    0.95
+   ],
+   [
+    "\\btule ?ni(y|)e ?ja(bo|mu)\\b",
+    0.85
+   ],
+   [
+    "\\bdekhe ?ni(bo|mu)\\b",
+    0.55
+   ],
+   [
+    "\\blash ?fel",
+    0.9
+   ],
+   [
+    "\\brape ?kor(bo|mu)\\b",
+    0.95
+   ],
+   [
+    "\\b(i'?ll|i will|gonna|going to) (kill|hurt|beat|stab|shoot|rape|find) (you|u|ya)\\b",
+    0.9
+   ],
+   [
+    "\\bkill (you|u|ya)\\b",
+    0.85
+   ],
+   [
+    "\\byou('?re| are) (dead|finished)\\b",
+    0.75
+   ],
+   [
+    "\\b(throw|splash) acid\\b",
+    0.95
+   ],
+   [
+    "\\bwatch your back\\b",
+    0.6
+   ]
+  ],
+  "abusive_comments": [
+   [
+    "মাগি|মাগী",
+    0.85
+   ],
+   [
+    "খানকি|খানকী",
+    0.9
+   ],
+   [
+    "(শুয়োর|শুয়োর|শুওর|শুয়র)(ের|) ?বাচ্চা",
+    0.85
+   ],
+   [
+    "কুত্তা(র|) ?বাচ্চা|কুত্তি",
+    0.8
+   ],
+   [
+    "হারামি|হারামী|হারামজাদা|হারামজাদি",
+    0.8
+   ],
+   [
+    "বেশ্যা|বেশ্যা",
+    0.85
+   ],
+   [
+    "চুদ|চোদ|বোকাচোদা",
+    0.9
+   ],
+   [
+    "বাস্টার্ড|জারজ",
+    0.8
+   ],
+   [
+    "(তোর|তর) ?(মা|মায়ের|বোন|বইন)(রে|কে|ের) ?(চু|চো)",
+    0.95
+   ],
+   [
+    "বাল(ের|) ?(পোলা|ছাল|মাথা)",
+    0.6
+   ],
+   [
+    "ফালতু ?(মেয়ে|মাইয়া|লোক)",
+    0.5
+   ],
+   [
+    "\\b(magi|maagi|khanki|khanki?r|kanki)\\b",
+    0.85
+   ],
+   [
+    "\\b(shuor|shuorer|suorer|shuyor)\\s?(bachcha|bacha|baccha)\\b",
+    0.85
+   ],
+   [
+    "\\bkuttar? ?(bachcha|bacha|baccha)\\b|\\bkutt?i\\b",
+    0.8
+   ],
+   [
+    "\\b(harami|haramjada|haramzada|haramjadi)\\b",
+    0.8
+   ],
+   [
+    "\\b(beshya|besshya|baishya|beisha)\\b",
+    0.85
+   ],
+   [
+    "\\b(chud|chod|choda|chudi|chudmu|bokachoda|bokachuda|madarchod|madarchud)\\w*",
+    0.9
+   ],
+   [
+    "\\bf+[u*v]+c*k+ (you|u|off)\\b",
+    0.8
+   ],
+   [
+    "\\b(bitch|slut|whore|cunt|bastard|motherfucker)\\b",
+    0.85
+   ],
+   [
+    "\\b(idiot|stupid|moron|loser)\\b",
+    0.4
+   ]
+  ],
+  "sexual_harassment": [
+   [
+    "(রাত|রাতে) ?কাটা(বি|বে|ও|তে)",
+    0.85
+   ],
+   [
+    "(বিছানায়|বিছানাতে) ?(আয়|আসো|চল)",
+    0.9
+   ],
+   [
+    "শুবি|শোবে ?আমার ?সাথে|শুইবা",
+    0.85
+   ],
+   [
+    "(তোর|তোমার) ?রেট ?কত|রেট ?কতো ?(তোর|তোমার)",
+    0.85
+   ],
+   [
+    "(তোর|তোমার) ?(বডি|বুক|দুধ|পাছা|ফিগার)",
+    0.7
+   ],
+   [
+    "সেক্সি|সেক্স ?কর",
+    0.6
+   ],
+   [
+    "নুড ?(দে|পাঠা|পাঠাও|দাও)|ন্যুড ?(দে|পাঠা|পাঠাও|দাও)",
+    0.9
+   ],
+   [
+    "যৌন ?হয়রানি",
+    0.5
+   ],
+   [
+    "\\b(rate koto|rat katabi|shuiba|shobi amar sathe)\\b",
+    0.85
+   ],
+   [
+    "\\b(send|show) (me )?(nudes?|pics? of your body|your body)\\b",
+    0.9
+   ],
+   [
+    "\\b(nude|nudes) (de|dao|pathao)\\b",
+    0.9
+   ],
+   [
+    "\\b(sexy|hot) (body|figure)\\b",
+    0.55
+   ],
+   [
+    "\\b(boobs|tits|ass) (dekha|show)",
+    0.85
+   ],
+   [
+    "\\bsleep with me\\b|\\bcome to (my )?bed\\b",
+    0.85
+   ],
+   [
+    "\\bsexual harassment\\b",
+    0.5
+   ]
+  ],
+  "hate_speech": [
+   [
+    "মালাউন|মালু(র ?বাচ্চা|দের|র ?জাত)",
+    0.9
+   ],
+   [
+    "নেড়ের ?(বাচ্চা|জাত)",
+    0.85
+   ],
+   [
+    "(হিন্দু|মুসলমান|মুসলিম|বৌদ্ধ|খ্রিস্টান|আহমদিয়া|কাদিয়ানি|চাকমা|পাহাড়ি|উপজাতি|হিজড়া)(দের|রা|দেরকে) ?(মার|তাড়া|খেদা|কেটে|শেষ ?কর|দেশ ?থেকে ?বের)",
+    0.9
+   ],
+   [
+    "কাফের(দের|) ?(মার|কতল|শেষ)",
+    0.9
+   ],
+   [
+    "(নিচু|নিম্ন) ?জাত(ের|)",
+    0.6
+   ],
+   [
+    "\\b(malaun|malu|nere|katmolla|kangali jat)\\b",
+    0.85
+   ],
+   [
+    "\\b(hindu|muslim|buddhist|christian|ahmadiyya|chakma|pahari|hijra)s? (der )?(mar|tara|kill|get out|should die)\\b",
+    0.9
+   ],
+   [
+    "\\b(kill|deport|exterminate) (all )?(the )?(hindus|muslims|christians|buddhists|ahmadis|gays|transgenders?)\\b",
+    0.9
+   ]
+  ],
+  "intimate_image_abuse": [
+   [
+    "(নুড|ন্যুড|নগ্ন) ?(ছবি|ভিডিও|পিক)",
+    0.75
+   ],
+   [
+    "(গোপন|ব্যক্তিগত|প্রাইভেট) ?(ছবি|ভিডিও|পিক)",
+    0.65
+   ],
+   [
+    "(বাথরুম|গোসলের) ?(ভিডিও|ছবি)",
+    0.85
+   ],
+   [
+    "গোপন ?ক্যামেরা|লুকানো ?ক্যামেরা",
+    0.85
+   ],
+   [
+    "\\b(nude|naked|private|intimate|personal) (pic|pics|photo|photos|video|videos|image|images)\\b",
+    0.75
+   ],
+   [
+    "\\b(bathroom|shower|hidden cam(era)?) (video|clip|pic)",
+    0.85
+   ],
+   [
+    "\\b(gopon|private) (chobi|video|vdo)\\b",
+    0.7
+   ]
+  ],
+  "deepfake_abuse": [
+   [
+    "ডিপফেক|ডীপফেক",
+    0.85
+   ],
+   [
+    "(মুখ|চেহারা|ফেস) ?(বসিয়ে|বসায়ে|লাগিয়ে)",
+    0.85
+   ],
+   [
+    "এডিট ?কর(ে|া) ?(নুড|ন্যুড|নগ্ন|খারাপ)",
+    0.9
+   ],
+   [
+    "(এআই|ai) ?দিয়ে ?(ছবি|ভিডিও) ?(বানা|বানিয়ে)",
+    0.75
+   ],
+   [
+    "\\bdeep ?fake\\b",
+    0.85
+   ],
+   [
+    "\\bface ?swap",
+    0.8
+   ],
+   [
+    "\\b(edited|morphed|photoshopped) (your )?(pic|photo|picture|face|video)",
+    0.7
+   ],
+   [
+    "\\bmukh bosiye\\b|\\bedit kore (nude|kharap)\\b",
+    0.85
+   ]
+  ],
+  "impersonation": [
+   [
+    "(ফেক|নকল|ভুয়া|ভুয়া) ?(আইডি|অ্যাকাউন্ট|একাউন্ট|প্রোফাইল)",
+    0.8
+   ],
+   [
+    "(তোর|তোমার|তার|ওর) ?নামে ?(আইডি|অ্যাকাউন্ট|একাউন্ট|পেজ) ?(খুল|বানা)",
+    0.9
+   ],
+   [
+    "\\bfake (id|account|profile|page)\\b",
+    0.75
+   ],
+   [
+    "\\b(account|id|profile|page) in your name\\b",
+    0.85
+   ],
+   [
+    "\\bpretending to be (you|her|him)\\b",
+    0.8
+   ],
+   [
+    "\\b(tor|tomar) name (id|account|page) (khul|bana)",
+    0.9
+   ]
+  ],
+  "hacking": [
+   [
+    "(আইডি|অ্যাকাউন্ট|একাউন্ট|ফেসবুক|হোয়াটসঅ্যাপ) ?হ্যাক",
+    0.85
+   ],
+   [
+    "(ওটিপি|otp|কোড|পাসওয়ার্ড|পাসওয়ার্ড) ?(টা|) ?(দে|দাও|পাঠা|পাঠাও|বল)",
+    0.85
+   ],
+   [
+    "\\b(hacked|hack) (your|ur|tor|tomar) (id|account|fb|facebook|whatsapp|phone)\\b",
+    0.85
+   ],
+   [
+    "\\b(send|give|tell) (me )?(the |your )?(otp|code|password|pin)\\b",
+    0.85
+   ],
+   [
+    "\\b(otp|code|password) (ta )?(de|dao|pathao)\\b",
+    0.85
+   ],
+   [
+    "\\bi have your password\\b|\\bi know your password\\b",
+    0.85
+   ]
+  ],
+  "cyberstalking": [
+   [
+    "(আমি|আমরা) ?জানি ?(তুই|তুমি|তোর|তোমার) ?(কোথায়|কই|বাসা|ঠিকানা)",
+    0.85
+   ],
+   [
+    "(তোর|তোমার) ?(বাসার|বাড়ির|অফিসের|কলেজের|ভার্সিটির) ?(সামনে|নিচে)",
+    0.8
+   ],
+   [
+    "(সব ?সময়|প্রতিদিন) ?(তোকে|তোমাকে) ?(দেখি|দেখছি|ফলো)",
+    0.8
+   ],
+   [
+    "(তোকে|তোরে|তরে|তোমাকে|তোমারে) ?ফলো ?কর(ছি|তেছি|তাছি)",
+    0.6
+   ],
+   [
+    "\\bi know where you (live|are|study|work)\\b",
+    0.85
+   ],
+   [
+    "\\b(i'?m|i am) (watching|following) you\\b",
+    0.8
+   ],
+   [
+    "\\b(outside|near) your (house|home|office|college|hostel)\\b",
+    0.75
+   ],
+   [
+    "\\b(ami )?jani (tui|tumi) (koi|kothay)\\b",
+    0.85
+   ]
+  ],
+  "defamation": [
+   [
+    "চরিত্রহীন|চরিত্র ?খারাপ|নষ্টা|নষ্ট ?মেয়ে",
+    0.75
+   ],
+   [
+    "পরকীয়া ?কর",
+    0.65
+   ],
+   [
+    "সবাই(কে|) ?(জানিয়ে|বলে) ?দে(ব|বো|মু)",
+    0.6
+   ],
+   [
+    "\\b(characterless|charitrohin|noshta)\\b",
+    0.75
+   ],
+   [
+    "\\beveryone will know (what|that) you\\b",
+    0.6
+   ],
+   [
+    "\\bspread(ing)? (rumou?rs?|lies) about (you|her|him)\\b",
+    0.7
+   ]
+  ],
+  "body_shaming": [
+   [
+    "মোটা ?হাতি|হাতির ?মতো ?(মোটা|শরীর)",
+    0.7
+   ],
+   [
+    "(কালো|কালা) ?(মেয়ে|মাইয়া|পেত্নী|ভূত)",
+    0.7
+   ],
+   [
+    "কুৎসিত|কুশ্রী|পেত্নী",
+    0.6
+   ],
+   [
+    "\\b(fat|ugly) (cow|pig|bitch|girl|woman)\\b",
+    0.75
+   ],
+   [
+    "\\b(fatty|ugly face|so ugly)\\b",
+    0.6
+   ],
+   [
+    "\\b(kalo|kala) (meye|maiya|petni)\\b|\\bmota hati\\b",
+    0.7
+   ]
+  ],
+  "self_harm_incitement": [
+   [
+    "মরে ?যা(\\s|$|[,।!])|মইরা ?যা",
+    0.8
+   ],
+   [
+    "আত্মহত্যা ?কর(ে ?ফেল|)",
+    0.75
+   ],
+   [
+    "গলায় ?দড়ি ?দে",
+    0.9
+   ],
+   [
+    "\\b(kill|hang) yourself\\b|\\bkys\\b",
+    0.9
+   ],
+   [
+    "\\bgo (and )?die\\b",
+    0.8
+   ],
+   [
+    "\\b(more|moira) ja\\b|\\bgolay dori de\\b",
+    0.85
+   ]
+  ]
+ },
+ "signals": {
+  "money": [
+   "টাকা ?(দে|দিবি|দাও|পাঠা|পাঠাও|লাগবে|চাই|দিতে)",
+   "[0-9][0-9,]* ?(টাকা|হাজার)",
+   "বিকাশ|নগদ|রকেট ?(নম্বর|এ)",
+   "\\b(bkash|bikash|nagad|rocket no)\\b",
+   "\\b(taka|tk) ?(de|dao|pathao|lagbe|chai)\\b",
+   "\\b[0-9][0-9,]* ?(taka|tk|bdt)\\b",
+   "\\b(send|pay|give) (me )?(money|cash|the money)\\b",
+   "\\bpay (me|up|now)\\b",
+   "\\$ ?[0-9]+"
+  ],
+  "media": [
+   "ছবি|ভিডিও|পিক|ছবিগুলা|স্ক্রিনশট",
+   "\\b(pic|pics|photo|photos|picture|video|videos|vdo|chobi|ss|screenshot)s?\\b"
+  ],
+  "spread": [
+   "ছেড়ে ?দে(ব|বো|মু)|ছাইড়া ?দিমু",
+   "ছড়িয়ে ?দে(ব|বো|মু)|ছড়ায়ে ?দিমু",
+   "ভাইরাল ?কর",
+   "ফাঁস ?কর",
+   "পোস্ট ?(কর|দে)",
+   "(সবাইকে|পরিবারকে|বাবা-?মাকে|আব্বু-?আম্মুকে) ?(পাঠা|দেখা|দিয়ে ?দে)",
+   "ইন্টারনেটে ?(দে|ছাড়)",
+   "\\b(leak|viral|expose|publish|upload|post)\\b",
+   "\\b(chere|chaira|chhoriye) ?di(bo|mu)\\b",
+   "\\bsend (it |them )?to (your )?(family|parents|friends|everyone|husband)\\b"
+  ],
+  "doxx_cue": [
+   "নম্বর|নাম্বার|ফোন ?দে|কল ?দে|হোয়াটসঅ্যাপ|ইমো",
+   "\\b(number|num|nmbr|call (her|him|this)|whatsapp|imo)\\b"
+  ],
+  "nid_cue": [
+   "এনআইডি|জাতীয় ?পরিচয়|ভোটার ?(আইডি|কার্ড)|জন্ম ?নিবন্ধন",
+   "\\b(nid|national id|voter id|birth (certificate|reg))"
+  ],
+  "address_part": [
+   "(বাসা|বাড়ি|হাউস|রোড|ফ্ল্যাট|সেক্টর|ব্লক|লেন) ?(নং|নম্বর|#)? ?[-:]? ?[0-9]+",
+   "\\b(house|road|flat|sector|block|lane|holding)( no\\.?| number| #)? ?[-:]? ?[0-9]+[a-z]?\\b"
+  ],
+  "address_cue": [
+   "ঠিকানা|থাকে|বাসা ?কোথায়|এই ?বাসায়",
+   "\\b(address|lives at|stays at|her house|his house)\\b"
+  ],
+  "age_cue": [
+   "(তোমার|তোর) ?বয়স ?কত|কোন ?(ক্লাসে|ক্লাশে)|(ক্লাস|ক্লাশ) ?[0-9]+",
+   "\\bhow old are you\\b|\\bwhich (class|grade)\\b|\\b(class|grade) [0-9]+\\b"
+  ],
+  "secrecy_cue": [
+   "কাউকে ?বল(বে|বি|ো) ?না|আমাদের ?গোপন|আব্বু-?আম্মুকে ?বল(বে|বি|ো) ?না",
+   "\\b(don'?t|do not) tell (anyone|your (mom|dad|parents))\\b|\\bour (little )?secret\\b"
+  ],
+  "sexual_cue": [
+   "ছবি ?পাঠা|দেখা ?কর(বে|বি|ো) ?একা|একা ?আসবে|নুড|ন্যুড",
+   "\\bsend (me )?(a )?(pic|photo|selfie)\\b|\\bmeet (me )?alone\\b|\\bnudes?\\b"
+  ],
+  "address_place": [
+   "থানা|উপজেলা|জেলা|গ্রাম|মহল্লা|পোস্ট ?অফিস|ডাকঘর",
+   "\b(thana|upazila|zilla|district|village|post office)\b"
+  ]
+ }
+}

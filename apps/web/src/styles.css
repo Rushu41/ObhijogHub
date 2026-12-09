@@ -80,3 +80,31 @@ button:disabled{cursor:not-allowed}
 .case-links a:hover { text-decoration: underline; }
 .workspace-section h3 { scroll-margin-top: 1rem; }
 .loading-line::after { content: ""; display: block; width: min(70%, 18rem); height: .45rem; margin-top: .45rem; border-radius: .25rem; background: var(--line); }
+
+/* Image forensics: signs of manipulation with reasons, never a verdict. */
+.forensics-panel{align-self:stretch;display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:8px;padding-top:8px;border-top:1px dashed #c9dedb}
+.forensics-panel h4{font-size:.82rem;margin:10px 0 2px}
+.forensics-panel ul,.forensics-panel ol{margin:2px 0;padding-inline-start:20px;font-size:.84rem;line-height:1.6}
+.forensics-level{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;margin:4px 0;padding:8px 12px;border-radius:8px;border-inline-start:4px solid #3f8f7a;background:#eef7f4}
+.forensics-level.some_signs{border-color:#b7842a;background:#fbf4e6}
+.forensics-level.notable_signs{border-color:#a92f49;background:#fbecef}
+.forensics-level.not_checked{border-color:#8a9a9b;background:#f1f4f4}
+.forensics-level span{font-size:.78rem;color:#5c7777}
+.forensics-summary{white-space:pre-line;font-size:.84rem;margin:2px 0}
+.forensics-links{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.forensics-links a{color:#08666a;font-weight:800;font-size:.8rem}
+.evidence-list .forensics-panel li{display:list-item;padding:0;margin:3px 0;border:0;border-radius:0;background:none}
+
+/* Evidence handed over by the browser extension (CaptureImport.tsx). */
+.capture-import h2 { margin-top: 1.4rem; }
+.capture-facts { display: grid; gap: .5rem 1.5rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.capture-facts dt { font-weight: 700; }
+.capture-facts dd { margin: 0; overflow-wrap: anywhere; }
+.capture-messages { list-style: none; padding: 0; }
+.capture-messages > li { border-left: 4px solid currentColor; padding: .4rem .8rem; margin: .6rem 0; }
+.capture-messages.context > li { border-left-style: dashed; opacity: .9; }
+.capture-text { margin: 0 0 .3rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.capture-labels { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; padding: 0; margin: .4rem 0 0; }
+.capture-labels li { border: 1px solid currentColor; border-radius: 99px; padding: .1rem .6rem; font-size: .9rem; }
+.capture-preview { display: block; max-width: 100%; height: auto; border: 1px solid #8fb3af; border-radius: 6px; }
+.capture-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }

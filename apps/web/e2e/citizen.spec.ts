@@ -75,6 +75,36 @@ test('register, confirm a fictional document, report, track, preserve evidence a
   await evidence.getByRole('button', { name: 'Verify and download' }).click()
   expect((await download).suggestedFilename()).toBe('fictional.pdf')
 
+  // Image forensics: signs of editing with reasons, a plain-language summary and the error level map.
+  await evidence.locator('#case-file').setInputFiles({ name: 'edited.jpg', mimeType: 'image/jpeg',
+    buffer: Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/4QAwRXhpZgAATU0AKgAAAAgAAQExAAIAAAANAAAAGgAAAABTbmFwc2VlZCAyLjAAAP/bAEMABgQFBgUEBgYFBgcHBggKEAoKCQkKFA4PDBAXFBgYFxQWFhodJR8aGyMcFhYgLCAjJicpKikZHy0wLSgwJSgpKP/bAEMBBwcHCggKEwoKEygaFhooKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKP/AABEIADAAMAMBIgACEQEDEQH/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/xAAfAQADAQEBAQEBAQEBAAAAAAAAAQIDBAUGBwgJCgv/xAC1EQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/APnD+y/9mj+y/wDZruf7M/2aP7M/2aAOG/sv/Zo/sv8A2a7n+zP9mj+zP9mgDhv7L/2aP7L/ANmu5/sz/Zo/sz/ZoA7n+zP9mj+zP9mu5/sv/Z/Sj+y/9n9KAOG/sz/Zo/sz/Zruf7L/ANn9KP7L/wBn9KAOG/sz/Zo/sz/Zruf7L/2f0o/sv/Z/SgDuf7M/2aP7M/2a7n+zP9mj+zP9mgDhv7M/2aP7M/2a7n+zP9mj+zP9mgDhv7M/2aP7M/2a7n+zP9mj+zP9mgD/2Q==', 'base64') })
+  await evidence.getByRole('checkbox').check()
+  await evidence.getByRole('button', { name: 'Preserve approved file' }).click()
+  const photo = evidence.locator('li', { hasText: 'edited.jpg' })
+  await photo.getByRole('button', { name: 'Check for signs of editing' }).click()
+  await expect(photo.getByText('Some signs of manipulation found', { exact: true })).toBeVisible()
+  await expect(photo.getByText(/names an image-editing app \(Snapseed 2\.0\)/).first()).toBeVisible()
+  await expect(photo.getByText(/not proof that the image is real or fake/).first()).toBeVisible()
+  await expect(photo.getByRole('link', { name: 'TinEye' })).toHaveAttribute('rel', 'noopener noreferrer')
+  await photo.getByRole('button', { name: 'Show error level map' }).click()
+  await expect(photo.getByRole('img', { name: 'Show error level map' })).toBeVisible()
+  const copy = page.waitForEvent('download')
+  await photo.getByRole('button', { name: 'Download copy without location data' }).click()
+  expect((await copy).suggestedFilename()).toMatch(/-no-location\.png$/)
+
+  // Audio evidence: the voice-clone warning says plainly when its model is not available.
+  await evidence.locator('#case-file').setInputFiles({ name: 'voice-note.wav', mimeType: 'audio/wav', buffer: silentWav() })
+  await evidence.getByRole('checkbox').check()
+  await evidence.getByRole('button', { name: 'Preserve approved file' }).click()
+  const voice = evidence.locator('li', { hasText: 'voice-note.wav' })
+  await voice.getByRole('button', { name: 'Check for signs of editing' }).click()
+  await expect(voice.getByText('Not enough checks could run', { exact: true })).toBeVisible()
+  await expect(voice.getByText(/Cloned or synthetic voice: This model-based check is not available/)).toBeVisible()
+  await expect(voice.getByRole('heading', { name: 'How to check the voice yourself' })).toBeVisible()
+  await expect(voice.getByText(/Call the person back on a number you already know/)).toBeVisible()
+  await expect(voice.getByRole('button', { name: 'Show error level map' })).toHaveCount(0)
+  await expect(voice.getByRole('link', { name: 'TinEye' })).toHaveCount(0)
+
   const invite = page.getByRole('heading', { name: 'Witness invitations' }).locator('..')
   await invite.locator('#witness-label').fill('First fictional witness')
   await invite.getByRole('button', { name: 'Create private witness token' }).click()
@@ -323,3 +353,14 @@ test('the visible Three.js scene stops requesting frames off-screen', async ({ p
   await page.locator('.hero-art').scrollIntoViewIfNeeded()
   await expect.poll(frames).toBeGreaterThan(paused)
 })
+
+/** A one-second silent 16-bit mono WAV file, built in memory. */
+function silentWav(seconds = 1, rate = 8000) {
+  const bytes = Math.round(seconds * rate) * 2
+  const wav = Buffer.alloc(44 + bytes)
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + bytes, 4); wav.write('WAVE', 8); wav.write('fmt ', 12)
+  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(rate, 24)
+  wav.writeUInt32LE(rate * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34)
+  wav.write('data', 36); wav.writeUInt32LE(bytes, 40)
+  return wav
+}

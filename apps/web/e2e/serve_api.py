@@ -71,6 +71,12 @@ def main(directory: Path) -> None:
             True, citizen_id=citizen.id,
         )
         pending.complaint_id = "OBH-REVIEW-DEMO"
+        capture_case, _ = create_anonymous(
+            db, "Fictional case for extension capture", "Fictional case that receives browser-extension evidence.",
+            True, citizen_id=citizen.id,
+        )
+        capture_case.complaint_id = "OBH-EXTENSION-DEMO"
+        db.get(CaseAccess, capture_case.id).passphrase_hash = hash_secret("six fictional words for extension tests")
         db.commit()
     fixture_path.write_text(json.dumps({
         "reviewer": {"email": "reviewer@example.test", "password": reviewer_password, "totp_secret": reviewer_totp},

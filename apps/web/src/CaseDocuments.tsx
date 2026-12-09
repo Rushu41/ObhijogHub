@@ -1,4 +1,5 @@
-import { caseActions, caseData, type Credentials } from './api'
+import { caseActions, caseData, forensicsApi, type Credentials } from './api'
+import { ForensicsPanel } from './EvidenceForensics'
 import { ui, workspaceText, type Lang } from './locales'
 import { Form, Resource, useAction } from './Feedback'
 
@@ -16,6 +17,10 @@ export function CaseEvidence({ lang, credentials }: Props) {
             await caseActions.download(credentials, item)
             return 'downloaded'
           }, false)}>{t.download}</button>}
+        {item.forensics_available && !item.integrity_failed && <ForensicsPanel lang={lang}
+          load={() => forensicsApi.victim(credentials, item.evidence_id)}
+          loadMap={() => forensicsApi.victimMap(credentials, item.evidence_id)}
+          downloadCopy={item.sanitised_copy_available ? () => forensicsApi.victimCopy(credentials, item) : undefined} />}
       </li>)}</ul> : <p>{t.noEvidence}</p>}
     </Resource>
     <Form lang={lang} onSubmit={event => {
@@ -31,7 +36,7 @@ export function CaseEvidence({ lang, credentials }: Props) {
         return result.duplicate ? 'duplicateFile' : 'updated'
       })
     }}><label htmlFor="case-file">{t.select}<small>{ui[lang].limits}</small></label>
-      <input id="case-file" name="file" type="file" accept="image/png,image/jpeg,application/pdf,video/mp4" required />
+      <input id="case-file" name="file" type="file" accept="image/png,image/jpeg,application/pdf,video/mp4,audio/mpeg,audio/wav,audio/ogg,audio/mp4,.m4a" required />
       <label htmlFor="source-url">{ui[lang].sourceUrl}</label>
       <input id="source-url" name="source_url" type="url" />
       <label className="check"><input name="approved" type="checkbox" value="true" required /><span>{t.approve}</span></label>

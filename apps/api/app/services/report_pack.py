@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 
 from app.models import Case, CaseEvent, Evidence, ReviewDecision
 from app.services.drafts import latest_draft
-from app.services.evidence import read_verified
+from app.services.evidence import analyse_content, read_verified
+from app.services.forensics import DISCLAIMER_EN, FORENSIC_TYPES, ForensicsUnavailable
 
 
 def build_report_pack(db: Session, case: Case) -> bytes:
@@ -31,8 +32,16 @@ def build_report_pack(db: Session, case: Case) -> bytes:
         .where(ReviewDecision.case_id == case.id)
         .order_by(ReviewDecision.created_at)
     ).all()
+    findings = {}
     for item in evidence:
-        read_verified(db, item)  # Abort the pack if any sealed original fails verification.
+        content = read_verified(
+            db, item
+        )  # Abort the pack if any sealed original fails verification.
+        if item.media_type in FORENSIC_TYPES:
+            try:
+                findings[item.id] = analyse_content(item, content)
+            except ForensicsUnavailable:
+                findings[item.id] = None
     output = BytesIO()
     document = SimpleDocTemplate(
         output, pagesize=A4, rightMargin=42, leftMargin=42, topMargin=48, bottomMargin=48
@@ -100,6 +109,28 @@ def build_report_pack(db: Session, case: Case) -> bytes:
             f"Sealed: {item.local_sealed_at.isoformat()} | Local server timestamp only; RFC 3161 unavailable",
             "PackSmall",
         )
+    line("Forensic findings (signs of manipulation, not a verdict):")
+    if not findings:
+        line("No images or audio files were checked.", "PackSmall")
+    for item in evidence:
+        if item.id not in findings:
+            continue
+        report = findings[item.id]
+        if report is None:
+            line(
+                f"{item.original_filename}: the file could not be decoded for analysis.",
+                "PackSmall",
+            )
+            continue
+        risk = report["risk"]
+        line(
+            f"{item.original_filename}: {risk['label_en']} (score {risk['score']} of 100)",
+            "PackSmall",
+        )
+        for reason in report["reasons"]:
+            line(f"- {reason['en']}", "PackSmall")
+    if findings:
+        line(DISCLAIMER_EN, "PackSmall")
     line("Human review decisions:")
     if not decisions:
         line("No human review decision recorded.", "PackSmall")

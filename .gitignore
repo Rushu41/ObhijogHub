@@ -18,3 +18,6 @@ storage/
 *.pdf
 !docs/*.pdf
 plan.md
+
+# Optional local forensic model weights (see docs/media-forensics.md).
+apps/ml-service/models/

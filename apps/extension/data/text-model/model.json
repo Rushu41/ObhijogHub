@@ -1,0 +1,297 @@
+{
+ "version": "bn-banglish-2026.12-1",
+ "dim": 131072,
+ "features": "normalised text; hashed (FNV-1a over code points) word 1-2-grams and char 2-4-grams; 1+log(count); L2",
+ "labels": [
+  {
+   "id": "any_abuse",
+   "bias": -0.848063051700592,
+   "scale": 0.04447042875597737,
+   "thresholds": {
+    "possible": 0.51,
+    "likely": 0.56
+   }
+  },
+  {
+   "id": "abusive_comments",
+   "bias": -0.6378066539764404,
+   "scale": 0.05252130799314033,
+   "thresholds": {
+    "possible": 0.36,
+    "likely": 0.57
+   }
+  },
+  {
+   "id": "sexual_harassment",
+   "bias": -1.9192215204238892,
+   "scale": 0.03887711186945992,
+   "thresholds": {
+    "possible": 0.42,
+    "likely": 0.86
+   }
+  },
+  {
+   "id": "hate_speech",
+   "bias": -3.194164276123047,
+   "scale": 0.04494683861926308,
+   "thresholds": {
+    "possible": 0.53,
+    "likely": 0.79
+   }
+  },
+  {
+   "id": "threats",
+   "bias": -3.5105643272399902,
+   "scale": 0.03568132693260729,
+   "thresholds": {
+    "possible": 0.18,
+    "likely": 0.8
+   }
+  }
+ ],
+ "fusion": {
+  "gate": 0.9,
+  "highRiskGate": 0.7
+ },
+ "metrics_test_model_alone": {
+  "all": {
+   "rows": 4482,
+   "any_abuse": {
+    "support": 2591,
+    "precision": 0.91,
+    "recall": 0.918,
+    "f1": 0.914,
+    "likely_precision": 0.92,
+    "likely_recall": 0.904
+   },
+   "abusive_comments": {
+    "support": 1941,
+    "precision": 0.769,
+    "recall": 0.878,
+    "f1": 0.82,
+    "likely_precision": 0.836,
+    "likely_recall": 0.765
+   },
+   "sexual_harassment": {
+    "support": 676,
+    "precision": 0.664,
+    "recall": 0.723,
+    "f1": 0.693,
+    "likely_precision": 0.884,
+    "likely_recall": 0.395
+   },
+   "hate_speech": {
+    "support": 893,
+    "precision": 0.745,
+    "recall": 0.71,
+    "f1": 0.727,
+    "likely_precision": 0.876,
+    "likely_recall": 0.505
+   },
+   "threats": {
+    "support": 508,
+    "precision": 0.533,
+    "recall": 0.882,
+    "f1": 0.664,
+    "likely_precision": 0.902,
+    "likely_recall": 0.561
+   },
+   "macro_f1_types": 0.726
+  },
+  "bangla": {
+   "rows": 2942,
+   "any_abuse": {
+    "support": 1830,
+    "precision": 0.906,
+    "recall": 0.917,
+    "f1": 0.911,
+    "likely_precision": 0.912,
+    "likely_recall": 0.9
+   },
+   "abusive_comments": {
+    "support": 1456,
+    "precision": 0.779,
+    "recall": 0.901,
+    "f1": 0.836,
+    "likely_precision": 0.838,
+    "likely_recall": 0.801
+   },
+   "sexual_harassment": {
+    "support": 456,
+    "precision": 0.656,
+    "recall": 0.73,
+    "f1": 0.691,
+    "likely_precision": 0.87,
+    "likely_recall": 0.397
+   },
+   "hate_speech": {
+    "support": 542,
+    "precision": 0.764,
+    "recall": 0.688,
+    "f1": 0.724,
+    "likely_precision": 0.888,
+    "likely_recall": 0.511
+   },
+   "threats": {
+    "support": 354,
+    "precision": 0.564,
+    "recall": 0.884,
+    "f1": 0.689,
+    "likely_precision": 0.899,
+    "likely_recall": 0.605
+   },
+   "macro_f1_types": 0.735
+  },
+  "banglish": {
+   "rows": 1540,
+   "any_abuse": {
+    "support": 761,
+    "precision": 0.921,
+    "recall": 0.921,
+    "f1": 0.921,
+    "likely_precision": 0.939,
+    "likely_recall": 0.915
+   },
+   "abusive_comments": {
+    "support": 485,
+    "precision": 0.735,
+    "recall": 0.808,
+    "f1": 0.77,
+    "likely_precision": 0.829,
+    "likely_recall": 0.658
+   },
+   "sexual_harassment": {
+    "support": 220,
+    "precision": 0.684,
+    "recall": 0.709,
+    "f1": 0.696,
+    "likely_precision": 0.915,
+    "likely_recall": 0.391
+   },
+   "hate_speech": {
+    "support": 351,
+    "precision": 0.719,
+    "recall": 0.744,
+    "f1": 0.731,
+    "likely_precision": 0.857,
+    "likely_recall": 0.496
+   },
+   "threats": {
+    "support": 154,
+    "precision": 0.472,
+    "recall": 0.877,
+    "f1": 0.614,
+    "likely_precision": 0.91,
+    "likely_recall": 0.461
+   },
+   "macro_f1_types": 0.703
+  },
+  "target_female": {
+   "rows": 989,
+   "any_abuse": {
+    "support": 800,
+    "precision": 0.923,
+    "recall": 0.91,
+    "f1": 0.916,
+    "likely_precision": 0.926,
+    "likely_recall": 0.886
+   },
+   "abusive_comments": {
+    "support": 724,
+    "precision": 0.862,
+    "recall": 0.927,
+    "f1": 0.893,
+    "likely_precision": 0.895,
+    "likely_recall": 0.833
+   },
+   "sexual_harassment": {
+    "support": 199,
+    "precision": 0.675,
+    "recall": 0.774,
+    "f1": 0.721,
+    "likely_precision": 0.912,
+    "likely_recall": 0.417
+   },
+   "hate_speech": {
+    "support": 155,
+    "precision": 0.898,
+    "recall": 0.794,
+    "f1": 0.842,
+    "likely_precision": 0.944,
+    "likely_recall": 0.652
+   },
+   "threats": {
+    "support": 157,
+    "precision": 0.64,
+    "recall": 0.917,
+    "f1": 0.754,
+    "likely_precision": 0.919,
+    "likely_recall": 0.72
+   },
+   "macro_f1_types": 0.802
+  },
+  "target_male": {
+   "rows": 421,
+   "any_abuse": {
+    "support": 272,
+    "precision": 0.849,
+    "recall": 0.886,
+    "f1": 0.867,
+    "likely_precision": 0.862,
+    "likely_recall": 0.871
+   },
+   "abusive_comments": {
+    "support": 249,
+    "precision": 0.788,
+    "recall": 0.928,
+    "f1": 0.852,
+    "likely_precision": 0.855,
+    "likely_recall": 0.851
+   },
+   "sexual_harassment": {
+    "support": 37,
+    "precision": 0.447,
+    "recall": 0.568,
+    "f1": 0.5,
+    "likely_precision": 0.714,
+    "likely_recall": 0.135
+   },
+   "hate_speech": {
+    "support": 37,
+    "precision": 0.765,
+    "recall": 0.703,
+    "f1": 0.732,
+    "likely_precision": 0.944,
+    "likely_recall": 0.459
+   },
+   "threats": {
+    "support": 43,
+    "precision": 0.551,
+    "recall": 0.884,
+    "f1": 0.679,
+    "likely_precision": 0.923,
+    "likely_recall": 0.558
+   },
+   "macro_f1_types": 0.691
+  },
+  "settings": {
+   "epochs": 12,
+   "lr": 0.02,
+   "l2": 2e-06,
+   "dim": 131072,
+   "split": "70/15/15 by comment (Bangla-Banglish pairs kept together)",
+   "seed": 20261210
+  }
+ },
+ "training": {
+  "sources": [
+   "doi:10.17632/sz5558wrd4 (CC BY 4.0)",
+   "doi:10.17632/23dp3t88vk (CC BY 4.0)"
+  ],
+  "rows": {
+   "train": 20870,
+   "val": 4441,
+   "test": 4482
+  }
+ }
+}

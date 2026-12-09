@@ -24,7 +24,8 @@ export type Extraction = {
 export type Entry = { code: string; name_en: string; name_bn: string; phone: string | null; url: string | null; source_url: string; last_verified_at: string }
 export type Invite = { status: string; complaint_id: string; case_title: string; expires_at: string }
 export type Message = { id: string; sender_role: string; body: string; at: string }
-export type Evidence = { evidence_id: string; filename: string; sha256: string; size: number; timestamp_status: string; integrity_failed: boolean }
+export type Evidence = { evidence_id: string; filename: string; sha256: string; size: number; timestamp_status: string; integrity_failed: boolean
+  forensics_available?: boolean; sanitised_copy_available?: boolean }
 export type Draft = { version: number; text_bn: string; text_en: string; approved: boolean; disclaimer: string }
 export type Consent = { id: string; recipient_staff_id: string; fields: string; purpose: string; revoked: boolean }
 export type Witness = { id: string; status: string; label: string | null; relationship: string | null; expires_at: string; created_at: string; submitted_at: string | null }
@@ -84,6 +85,48 @@ export async function downloadFile(path: string, credentials: Credentials, filen
   link.download = filename
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+
+export async function postBlob(path: string, body: unknown, token?: string): Promise<Blob> {
+  return (await request(path, body, token)).blob()
+}
+
+export type ForensicReason = { code: string; weight: number; en: string; bn: string }
+export type ForensicModelCheck = { status: string; score?: number; note_en?: string; note_bn?: string }
+export type ForensicReport = {
+  evidence_id: string
+  applicable: boolean
+  risk: { score: number; level: 'few_signs' | 'some_signs' | 'notable_signs' | 'not_checked'; label_en: string; label_bn: string } | null
+  reasons: ForensicReason[]
+  checks?: {
+    // Images only.
+    error_level?: unknown
+    reverse_search?: {
+      services: { name: string; url: string }[]
+      steps_en: string[]; steps_bn: string[]; note_en: string; note_bn: string
+    }
+    face_swap?: ForensicModelCheck
+    ai_generated?: ForensicModelCheck
+    // Audio only.
+    voice_clone?: ForensicModelCheck
+    voice_guidance?: { steps_en: string[]; steps_bn: string[] }
+  }
+  summary_en: string; summary_bn: string
+  disclaimer_en: string; disclaimer_bn: string
+}
+const evidencePath = (id: string) => `/evidence/${encodeURIComponent(id)}`
+export type StaffScope = 'review' | 'police'
+const staffEvidencePath = (scope: StaffScope, caseId: string, id: string) =>
+  `/${scope}/cases/${encodeURIComponent(caseId)}/evidence/${encodeURIComponent(id)}`
+export const forensicsApi = {
+  victim: (c: Credentials, id: string) => post<ForensicReport>(`${evidencePath(id)}/forensics`, c),
+  victimMap: (c: Credentials, id: string) => postBlob(`${evidencePath(id)}/forensics/error-map`, c),
+  victimCopy: (c: Credentials, item: Evidence) =>
+    downloadFile(`${evidencePath(item.evidence_id)}/sanitised`, c, `${item.evidence_id}-no-location.png`),
+  staff: (scope: StaffScope, caseId: string, id: string, token: string) =>
+    get<ForensicReport>(`${staffEvidencePath(scope, caseId, id)}/forensics`, token),
+  staffMap: (scope: StaffScope, caseId: string, id: string, token: string) =>
+    postBlob(`${staffEvidencePath(scope, caseId, id)}/forensics/error-map`, {}, token),
 }
 
 export type Notice = { id: string; text: string; at: string; read: boolean }
@@ -206,7 +249,7 @@ export const caseActions = {
   message: (c: Credentials, body: string) => post('/cases/messages', { ...c, body }),
   markRead: (c: Credentials, id: string) => post('/cases/notifications/read', { ...c, notification_ids: [id] }),
   appeal: (c: Credentials, statement: string) => post('/cases/false-report/appeal', { ...c, statement }),
-  upload: (data: FormData) => post<{ duplicate: boolean }>('/evidence/upload', data),
+  upload: (data: FormData) => post<Evidence & { duplicate: boolean }>('/evidence/upload', data),
   download: (c: Credentials, item: Evidence) => downloadFile(`/evidence/${encodeURIComponent(item.evidence_id)}/download`, c, item.filename),
   pack: (c: Credentials) => downloadFile('/cases/report-pack', c, c.complaint_id + '.pdf'),
   approve: (c: Credentials, bn: string, en: string) => post('/cases/draft/approve', { ...c, text_bn: bn, text_en: en }),
