@@ -338,3 +338,44 @@ footer { color: #6f728a; }
 @media (prefers-reduced-motion: reduce) {
   .support-grid article:hover { transform: none; }
 }
+
+/* Staff workspace typography (scoped to /#staff; no layout or markup changes) */
+.staff-panel {
+  --staff-font: "Noto Sans Bengali", "Hind Siliguri", "Aptos", "Segoe UI", "Kalpurush", "Nirmala UI", system-ui, sans-serif;
+  --staff-mono: "Cascadia Mono", "Consolas", "SFMono-Regular", ui-monospace, monospace;
+  font-family: var(--staff-font);
+  font-size: 1rem;
+  line-height: 1.6;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+.staff-panel :is(h1, h2, h3, h4) { font-family: var(--staff-font); text-wrap: balance; }
+.staff-panel h1 { font-size: clamp(1.6rem, 2.4vw + .9rem, 2.2rem); line-height: 1.2; font-weight: 750; }
+.staff-panel h2 { font-size: 1.4rem; line-height: 1.3; font-weight: 700; margin: 1.6rem 0 .6rem; letter-spacing: -.015em; }
+.staff-panel h3 { font-size: 1.1rem; line-height: 1.35; font-weight: 700; margin: 1.2rem 0 .4rem; }
+.staff-panel .panel-heading p { font-size: 1rem; line-height: 1.65; max-width: 62ch; }
+.staff-panel .eyebrow { font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.staff-panel label { display: block; font-size: .92rem; font-weight: 650; line-height: 1.4; margin-top: .9rem; }
+.staff-panel label.check { font-weight: 500; font-size: .95rem; }
+.staff-panel :is(input, select, textarea) { font-size: 1rem; line-height: 1.5; }
+.staff-panel ::placeholder { color: #6b838a; opacity: 1; }
+.staff-panel button { font-size: .95rem; font-weight: 650; letter-spacing: .005em; line-height: 1.3; }
+.staff-panel small { font-size: .82rem; line-height: 1.45; color: #4c6770; }
+.staff-panel strong { font-weight: 700; }
+.staff-panel .status-chip { font-size: .78rem; font-weight: 700; letter-spacing: .03em; }
+.staff-panel .credential span { font-size: .8rem; letter-spacing: .04em; }
+.staff-panel .credential strong { font-size: 1.05rem; text-transform: capitalize; }
+.staff-panel :is(time, small, .status-chip, dd, td) { font-variant-numeric: tabular-nums; }
+.staff-panel :is(code, kbd, samp, pre) { font-family: var(--staff-mono); font-size: .88em; overflow-wrap: anywhere; }
+.staff-panel .queue-list strong { font-family: var(--staff-mono); font-size: .92rem; font-weight: 650; letter-spacing: .01em; }
+.staff-panel .queue-list small { display: block; margin-top: .15rem; }
+.staff-panel dt { font-size: .8rem; font-weight: 700; letter-spacing: .03em; color: #4c6770; }
+.staff-panel dd { font-size: .98rem; }
+.staff-panel .error { font-size: .95rem; font-weight: 600; line-height: 1.5; }
+.staff-panel :lang(bn), .staff-panel:lang(bn) { line-height: 1.75; letter-spacing: 0; }
+.staff-panel :lang(bn) :is(h1, h2, h3) { letter-spacing: 0; line-height: 1.4; }
+@media (max-width: 480px) {
+  .staff-panel { font-size: 1.02rem; }
+  .staff-panel :is(input, select, textarea) { font-size: 1rem; }
+}

@@ -8,12 +8,13 @@ type Audit = { id: number; action: string; at: string; entry_hash: string }
 type Counts = { status: Record<string, number>; severity: Record<string, number> }
 type StaffRow = { id: string; email: string; role: string; active: boolean; unit_id: string | null }
 type SupportRow = { code: string; name_en: string; name_bn: string; phone: string | null; url: string | null; source_url: string; last_verified_at: string }
+type ResponseTarget = { severity: string; minutes: number | null }
 const PAGE_SIZE = 20
 const words = {
   bn: { title: 'প্রশাসন', unit: 'পাইলট ইউনিট', unitName: 'ইউনিটের নাম', createUnit: 'ইউনিট তৈরি',
-    pilot: 'কাল্পনিক ডেমোর জন্য পাইলট ইউনিট', staff: 'কর্মী তৈরি', staffList: 'কর্মী তালিকা', email: 'ইমেইল', password: 'অস্থায়ী পাসওয়ার্ড', role: 'ভূমিকা', createStaff: 'কর্মী যোগ করুন', secret: 'অথেনটিকেটর সেটআপ কোড, শুধু একবার দেখানো হবে', hideSecret: 'সেটআপ কোড আড়াল করুন', moreUnits: 'আরও ইউনিট দেখুন', moreStaff: 'আরও কর্মী দেখুন', moreAudit: 'আরও অডিট তথ্য দেখুন', analytics: 'সমষ্টিগত সংখ্যা', audit: 'অডিট তালিকা (শুধু পড়া)', auditNote: 'এগুলো সংরক্ষিত তথ্য। এই API থেকে অডিট হ্যাশ-চেইন যাচাই করা যায় না।', route: 'পাইলট ইউনিটে পাঠান', caseId: 'অভ্যন্তরীণ কেস ID', reason: 'কারণ', routeNotice: 'এটি শুধু অভ্যন্তরীণ পাইলট সারি। কোনো বাহ্যিক পুলিশ ব্যবস্থায় পাঠানো হয় না।', disabled: 'পুলিশ পাইলট বন্ধ থাকলে পাঠানো সম্ভব নয়।', loading: 'অপেক্ষা করুন…', support: 'সহায়তা যোগাযোগ', supportCode: 'পরিচিতি কোড', nameBn: 'বাংলা নাম', nameEn: 'ইংরেজি নাম', phone: 'ফোন', website: 'ওয়েবসাইট', source: 'যাচাইয়ের HTTPS উৎস', verified: 'সর্বশেষ যাচাইয়ের দিন', active: 'সক্রিয়', inactive: 'নিষ্ক্রিয়', saveSupport: 'যোগাযোগ সংরক্ষণ করুন', supportSaved: 'সহায়তা যোগাযোগ সংরক্ষিত হয়েছে।', newSupport: 'নতুন যোগাযোগ', noSupport: 'কোনো সক্রিয় যোগাযোগ নেই।', noStaff: 'কোনো কর্মী নেই।', retry: 'আবার চেষ্টা করুন' },
+    pilot: 'কাল্পনিক ডেমোর জন্য পাইলট ইউনিট', staff: 'কর্মী তৈরি', staffList: 'কর্মী তালিকা', email: 'ইমেইল', password: 'অস্থায়ী পাসওয়ার্ড', role: 'ভূমিকা', createStaff: 'কর্মী যোগ করুন', secret: 'অথেনটিকেটর সেটআপ কোড, শুধু একবার দেখানো হবে', hideSecret: 'সেটআপ কোড আড়াল করুন', moreUnits: 'আরও ইউনিট দেখুন', moreStaff: 'আরও কর্মী দেখুন', moreAudit: 'আরও অডিট তথ্য দেখুন', analytics: 'সমষ্টিগত সংখ্যা', audit: 'অডিট তালিকা (শুধু পড়া)', auditNote: 'এগুলো সংরক্ষিত তথ্য। এই API থেকে অডিট হ্যাশ-চেইন যাচাই করা যায় না।', responseTargets: 'পর্যালোচনার সময়সীমা', responseNote: 'সময় মিনিটে নির্ধারণ করুন। পরিবর্তন অপেক্ষমান প্রতিবেদনে প্রযোজ্য হবে। সময় পার হলে প্রশাসককে জানানোর জন্য নিচের যাচাই চালাতে হবে; স্বয়ংক্রিয় কাজ এখনো কনফিগার করা হয়নি।', responseMinutes: 'মিনিট', responseReason: 'পরিবর্তনের কারণ', saveResponse: 'সময়সীমা সংরক্ষণ করুন', checkOverdue: 'সময় পার হওয়া প্রতিবেদন যাচাই করুন', responseSaved: 'সময়সীমা সংরক্ষিত হয়েছে।', escalationResult: (count: number) => `${count}টি নতুন প্রতিবেদন প্রশাসকের নজরে আনা হয়েছে। পর্যালোচনার সারি আবার লোড করুন।`, route: 'পাইলট ইউনিটে পাঠান', caseId: 'অভ্যন্তরীণ কেস ID', reason: 'কারণ', routeNotice: 'এটি শুধু অভ্যন্তরীণ পাইলট সারি। কোনো বাহ্যিক পুলিশ ব্যবস্থায় পাঠানো হয় না।', disabled: 'পুলিশ পাইলট বন্ধ থাকলে পাঠানো সম্ভব নয়।', loading: 'অপেক্ষা করুন…', support: 'সহায়তা যোগাযোগ', supportCode: 'পরিচিতি কোড', nameBn: 'বাংলা নাম', nameEn: 'ইংরেজি নাম', phone: 'ফোন', website: 'ওয়েবসাইট', source: 'যাচাইয়ের HTTPS উৎস', verified: 'সর্বশেষ যাচাইয়ের দিন', active: 'সক্রিয়', inactive: 'নিষ্ক্রিয়', saveSupport: 'যোগাযোগ সংরক্ষণ করুন', supportSaved: 'সহায়তা যোগাযোগ সংরক্ষিত হয়েছে।', newSupport: 'নতুন যোগাযোগ', noSupport: 'কোনো সক্রিয় যোগাযোগ নেই।', noStaff: 'কোনো কর্মী নেই।', retry: 'আবার চেষ্টা করুন' },
   en: { title: 'Administration', unit: 'Pilot unit', unitName: 'Unit name', createUnit: 'Create unit',
-    pilot: 'Pilot unit for fictional demo', staff: 'Create staff', staffList: 'Staff accounts', email: 'Email', password: 'Temporary password', role: 'Role', createStaff: 'Add staff member', secret: 'Authenticator setup secret, shown only once', hideSecret: 'Hide setup secret', moreUnits: 'Load more units', moreStaff: 'Load more staff', moreAudit: 'Load more audit entries', analytics: 'Aggregate counts', audit: 'Read-only audit', auditNote: 'These are recorded entries. This API does not expose hash-chain verification.', route: 'Send to pilot unit', caseId: 'Internal case ID', reason: 'Reason', routeNotice: 'This is an internal pilot queue only. Nothing is sent to an external police system.', disabled: 'Routing is unavailable while the police pilot is disabled.', loading: 'Working…', support: 'Support directory', supportCode: 'Entry code', nameBn: 'Bangla name', nameEn: 'English name', phone: 'Phone', website: 'Website', source: 'Verified HTTPS source', verified: 'Last verified date', active: 'Active', inactive: 'Inactive', saveSupport: 'Save support entry', supportSaved: 'Support entry saved.', newSupport: 'New entry', noSupport: 'No active entries.', noStaff: 'No staff accounts.', retry: 'Retry' },
+    pilot: 'Pilot unit for fictional demo', staff: 'Create staff', staffList: 'Staff accounts', email: 'Email', password: 'Temporary password', role: 'Role', createStaff: 'Add staff member', secret: 'Authenticator setup secret, shown only once', hideSecret: 'Hide setup secret', moreUnits: 'Load more units', moreStaff: 'Load more staff', moreAudit: 'Load more audit entries', analytics: 'Aggregate counts', audit: 'Read-only audit', auditNote: 'These are recorded entries. This API does not expose hash-chain verification.', responseTargets: 'Review response targets', responseNote: 'Set minutes by severity. Changes apply to pending reports. Run the check below to flag overdue reports for administrators; no automatic scheduler is configured.', responseMinutes: 'Minutes', responseReason: 'Reason for change', saveResponse: 'Save response target', checkOverdue: 'Check overdue reports', responseSaved: 'Response target saved.', escalationResult: (count: number) => `${count} newly escalated report(s). Reload the review queue to see updated flags.`, route: 'Send to pilot unit', caseId: 'Internal case ID', reason: 'Reason', routeNotice: 'This is an internal pilot queue only. Nothing is sent to an external police system.', disabled: 'Routing is unavailable while the police pilot is disabled.', loading: 'Working…', support: 'Support directory', supportCode: 'Entry code', nameBn: 'Bangla name', nameEn: 'English name', phone: 'Phone', website: 'Website', source: 'Verified HTTPS source', verified: 'Last verified date', active: 'Active', inactive: 'Inactive', saveSupport: 'Save support entry', supportSaved: 'Support entry saved.', newSupport: 'New entry', noSupport: 'No active entries.', noStaff: 'No staff accounts.', retry: 'Retry' },
 }
 
 export default function AdminWorkspace({ lang, staff }: { lang: Lang; staff: Staff }) {
@@ -22,6 +23,7 @@ export default function AdminWorkspace({ lang, staff }: { lang: Lang; staff: Sta
   const [audit, setAudit] = useState<Audit[]>([])
   const [counts, setCounts] = useState<Counts | null>(null)
   const [staffRows, setStaffRows] = useState<StaffRow[]>([])
+  const [responseTargets, setResponseTargets] = useState<ResponseTarget[]>([])
   const [moreUnits, setMoreUnits] = useState(false)
   const [moreStaff, setMoreStaff] = useState(false)
   const [moreAudit, setMoreAudit] = useState(false)
@@ -35,16 +37,18 @@ export default function AdminWorkspace({ lang, staff }: { lang: Lang; staff: Sta
   const [busy, setBusy] = useState(false)
 
   async function refresh() {
-    const [u, a, c, people, directory] = await Promise.all([
+    const [u, a, c, people, directory, targets] = await Promise.all([
       get<{ items: Unit[] }>(`/admin/units?limit=${PAGE_SIZE + 1}&offset=0`, staff.token),
       get<{ items: Audit[] }>(`/admin/audit?limit=${PAGE_SIZE + 1}&offset=0`, staff.token),
       get<Counts>('/admin/analytics', staff.token),
       get<{ items: StaffRow[] }>(`/staff/users?limit=${PAGE_SIZE + 1}&offset=0`, staff.token),
       get<{ items: SupportRow[] }>('/support/directory'),
+      get<{ items: ResponseTarget[] }>('/admin/review-response-targets', staff.token),
     ])
     setUnits(u.items.slice(0, PAGE_SIZE)); setMoreUnits(u.items.length > PAGE_SIZE)
     setAudit(a.items.slice(0, PAGE_SIZE)); setMoreAudit(a.items.length > PAGE_SIZE)
     setCounts(c); setStaffRows(people.items.slice(0, PAGE_SIZE)); setMoreStaff(people.items.length > PAGE_SIZE); setSupportRows(directory.items)
+    setResponseTargets(targets.items)
   }
   useEffect(() => { setLoading(true); void refresh().catch(cause => setError(cause instanceof Error ? cause.message : String(cause))).finally(() => setLoading(false)) }, [staff.token])
 
@@ -64,6 +68,32 @@ export default function AdminWorkspace({ lang, staff }: { lang: Lang; staff: Sta
         setAudit(previous => [...previous, ...result.items.slice(0, PAGE_SIZE)])
         setMoreAudit(result.items.length > PAGE_SIZE)
       }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)) }
+    finally { setBusy(false) }
+  }
+
+  async function saveResponseTarget(event: FormEvent<HTMLFormElement>, severity: string) {
+    event.preventDefault(); setBusy(true); setError(''); setNotice('')
+    const data = new FormData(event.currentTarget)
+    try {
+      const response = await fetch(`${API}/api/v1/admin/review-response-targets/${encodeURIComponent(severity)}`, {
+        method: 'PUT', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staff.token}` },
+        body: JSON.stringify({ minutes: Number(data.get('minutes')), reason: String(data.get('reason')).trim() }),
+      })
+      if (!response.ok) throw new Error(`Response target could not be saved (${response.status})`)
+      setNotice(t.responseSaved)
+      await refresh()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)) }
+    finally { setBusy(false) }
+  }
+
+  async function checkOverdue() {
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const result = await post<{ newly_escalated: number }>('/admin/review-escalations/run', {}, staff.token)
+      setNotice(t.escalationResult(result.newly_escalated))
+      await refresh()
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)) }
     finally { setBusy(false) }
   }
@@ -142,6 +172,7 @@ export default function AdminWorkspace({ lang, staff }: { lang: Lang; staff: Sta
       <form key={selectedSupport} onSubmit={saveSupport}><label htmlFor="support-code">{t.supportCode}</label><input id="support-code" name="code" defaultValue={selected?.code || ''} readOnly={Boolean(selected)} required maxLength={80} /><label htmlFor="support-bn">{t.nameBn}</label><input id="support-bn" name="name_bn" defaultValue={selected?.name_bn || ''} required minLength={3} maxLength={150} /><label htmlFor="support-en">{t.nameEn}</label><input id="support-en" name="name_en" defaultValue={selected?.name_en || ''} required minLength={3} maxLength={150} /><label htmlFor="support-phone">{t.phone}</label><input id="support-phone" name="phone" defaultValue={selected?.phone || ''} maxLength={40} /><label htmlFor="support-url">{t.website}</label><input id="support-url" name="url" type="url" defaultValue={selected?.url || ''} /><label htmlFor="support-source">{t.source}</label><input id="support-source" name="source_url" type="url" pattern="https://.*" defaultValue={selected?.source_url || ''} required /><label htmlFor="support-date">{t.verified}</label><input id="support-date" name="last_verified_at" type="date" defaultValue={selected?.last_verified_at?.slice(0, 10) || ''} required /><label className="check"><input type="checkbox" name="active" defaultChecked /><span>{t.active}</span></label><button className="secondary" disabled={busy}>{busy ? t.loading : t.saveSupport}</button></form>
     </section>
     <section className="workspace-section"><h3>{t.route}</h3><p>{t.routeNotice}</p><form onSubmit={route} noValidate><label htmlFor="admin-case">{t.caseId}</label><input id="admin-case" name="case_id" required /><label htmlFor="admin-route-unit">{t.unit}</label><select id="admin-route-unit" name="unit_id" required>{units.map(u => <option value={u.id} key={u.id}>{u.name}</option>)}</select><label htmlFor="admin-reason">{t.reason}</label><input id="admin-reason" name="reason" minLength={5} required /><button className="secondary" disabled={busy}>{t.route}</button></form><small>{t.disabled}</small></section>
+    <section className="workspace-section"><h3>{t.responseTargets}</h3><p>{t.responseNote}</p>{responseTargets.map(target => <form key={`${target.severity}-${target.minutes}`} onSubmit={event => void saveResponseTarget(event, target.severity)}><strong>{target.severity}</strong><label htmlFor={`response-minutes-${target.severity}`}>{t.responseMinutes}</label><input id={`response-minutes-${target.severity}`} name="minutes" type="number" min={15} max={10080} required defaultValue={target.minutes ?? ''} /><label htmlFor={`response-reason-${target.severity}`}>{t.responseReason}</label><input id={`response-reason-${target.severity}`} name="reason" minLength={10} maxLength={500} required /><button className="secondary" disabled={busy}>{t.saveResponse}</button></form>)}<button type="button" className="secondary" disabled={busy} onClick={() => void checkOverdue()}>{t.checkOverdue}</button></section>
     <section className="workspace-section"><h3>{t.analytics}</h3>{counts && <div className="counts"><div>{Object.entries(counts.status).map(([key, value]) => <p key={key}>{key}: <strong>{value}</strong></p>)}</div><div>{Object.entries(counts.severity).map(([key, value]) => <p key={key}>{key}: <strong>{value}</strong></p>)}</div></div>}</section>
     <section className="workspace-section"><h3>{t.audit}</h3><p>{t.auditNote}</p><ul className="audit-list">{audit.map(a => <li key={a.id}>{a.action} · {a.at} · {a.entry_hash.slice(0, 12)}…</li>)}</ul>{moreAudit && <button className="text-button" disabled={busy} onClick={() => void loadMore('audit')}>{t.moreAudit}</button>}</section>
   </div>
