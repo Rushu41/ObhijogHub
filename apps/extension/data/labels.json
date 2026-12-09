@@ -1,0 +1,21 @@
+{
+  "note": "The same 16 types are seeded on the server (scripts/seed_demo_data.py). The requirements name 11; the last 5 complete the 16 the requirements ask for.",
+  "labels": [
+    { "id": "abusive_comments", "bn": "অপমানজনক মন্তব্য", "en": "Abusive comments" },
+    { "id": "sexual_harassment", "bn": "যৌন হয়রানি", "en": "Sexual harassment" },
+    { "id": "doxxing", "bn": "ব্যক্তিগত তথ্য প্রকাশ", "en": "Doxxing" },
+    { "id": "threats", "bn": "হুমকি", "en": "Threats" },
+    { "id": "hate_speech", "bn": "বিদ্বেষমূলক বক্তব্য", "en": "Hate speech" },
+    { "id": "sextortion", "bn": "যৌন ছবি দিয়ে ব্ল্যাকমেইল", "en": "Sextortion" },
+    { "id": "intimate_image_abuse", "bn": "ব্যক্তিগত ছবি অপব্যবহার", "en": "Intimate-image abuse" },
+    { "id": "deepfake_abuse", "bn": "ডিপফেক অপব্যবহার", "en": "Deepfake abuse" },
+    { "id": "impersonation", "bn": "পরিচয় নকল", "en": "Impersonation" },
+    { "id": "hacking", "bn": "অ্যাকাউন্টে অনধিকার প্রবেশ", "en": "Hacking" },
+    { "id": "cyberstalking", "bn": "অনলাইন অনুসরণ", "en": "Cyberstalking" },
+    { "id": "extortion", "bn": "টাকা আদায়ের হুমকি", "en": "Extortion" },
+    { "id": "defamation", "bn": "মানহানি ও গুজব", "en": "Defamation and rumours" },
+    { "id": "body_shaming", "bn": "শরীর নিয়ে কটূক্তি", "en": "Body shaming" },
+    { "id": "self_harm_incitement", "bn": "আত্মহত্যায় প্ররোচনা", "en": "Urging self-harm" },
+    { "id": "child_grooming", "bn": "শিশুকে প্রলুব্ধ করা", "en": "Child grooming" }
+  ]
+}
