@@ -13,6 +13,7 @@ from sqlalchemy import (
     LargeBinary,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -484,6 +485,173 @@ class FalseReportAppeal(Base):
         String(36), ForeignKey("staff_users.id")
     )
     decision_reason: Mapped[str | None] = mapped_column(String(800))
+
+
+class MonitoredEmail(Base):
+    """A citizen's own account email opted into breach monitoring.
+
+    Ownership is proven by the authenticated session (the account email),
+    not by a separate email-confirmation link, because this repository does
+    not have an outbound email/SMS sending integration yet.
+    """
+
+    __tablename__ = "monitored_emails"
+    __table_args__ = (
+        UniqueConstraint("citizen_id", "email_hmac", name="uq_monitored_email_per_citizen"),
+        CheckConstraint("status IN ('active','paused','disabled')"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    citizen_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("citizen_users.id"), nullable=False, index=True
+    )
+    email_encrypted: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    email_hmac: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(10), default="active", nullable=False)
+    consented_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now, nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now, nullable=False
+    )
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_check_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    check_frequency_minutes: Mapped[int] = mapped_column(Integer, default=1440, nullable=False)
+
+
+class MonitoredDomain(Base):
+    __tablename__ = "monitored_domains"
+    __table_args__ = (
+        CheckConstraint("status IN ('pending','verified','failed')"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    citizen_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("citizen_users.id"), nullable=False, index=True
+    )
+    domain: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(10), default="pending", nullable=False)
+    monitoring_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Set only by an administrator once an authorized XposedOrNot domain plan exists.
+    # Never populated from citizen input.
+    api_key_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now, nullable=False
+    )
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_check_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class DomainVerification(Base):
+    __tablename__ = "domain_verifications"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    domain_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("monitored_domains.id"), nullable=False, index=True
+    )
+    # The token is published in public DNS by design; it is not a secret.
+    token: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now, nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class ExposureCheck(Base):
+    """A one-time email check, persisted only when the citizen opts to save it."""
+
+    __tablename__ = "exposure_checks"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    citizen_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("citizen_users.id"), nullable=False, index=True
+    )
+    email_hmac: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    email_encrypted: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    provider: Mapped[str] = mapped_column(String(40), default="xposedornot", nullable=False)
+    breach_count: Mapped[int | None] = mapped_column(Integer)
+    result_summary_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
+    checked_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now, nullable=False
+    )
+
+
+class ExposureEvent(Base):
+    """A newly detected exposure for a monitored email or domain, used for dedup."""
+
+    __tablename__ = "exposure_events"
+    __table_args__ = (
+        UniqueConstraint("monitored_email_id", "dedup_key", name="uq_exposure_event_email"),
+        UniqueConstraint("monitored_domain_id", "dedup_key", name="uq_exposure_event_domain"),
+        CheckConstraint(
+            "(monitored_email_id IS NOT NULL) <> (monitored_domain_id IS NOT NULL)",
+            name="ck_exposure_event_one_owner",
+        ),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    monitored_email_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("monitored_emails.id"), index=True
+    )
+    monitored_domain_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("monitored_domains.id"), index=True
+    )
+    dedup_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_identifier: Mapped[str] = mapped_column(String(200), nullable=False)
+    breach_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    exposed_categories: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    detected_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now, nullable=False
+    )
+
+
+class ExposureMonitoringRun(Base):
+    __tablename__ = "exposure_monitoring_runs"
+    __table_args__ = (CheckConstraint("kind IN ('email','domain')"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now, nullable=False
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    checked_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    new_events_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    error_message: Mapped[str | None] = mapped_column(String(300))
+    triggered_by_staff_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("staff_users.id")
+    )
+
+
+class ExposureAlert(Base):
+    __tablename__ = "exposure_alerts"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    citizen_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("citizen_users.id"), nullable=False, index=True
+    )
+    exposure_event_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("exposure_events.id"), nullable=False
+    )
+    text: Mapped[str] = mapped_column(String(200), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now, nullable=False
+    )
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ProviderRequestLog(Base):
+    """Shared, database-backed ledger for global outbound provider rate limiting.
+
+    This repository has no Redis or job queue; PostgreSQL advisory locks are
+    already used elsewhere (audit chain, escalation sweep) as the shared
+    coordination point, so the same approach is used here.
+    """
+
+    __tablename__ = "provider_request_log"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    endpoint: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    requested_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now, nullable=False, index=True
+    )
 
 
 class WitnessInvite(Base):

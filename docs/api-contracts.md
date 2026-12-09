@@ -9,6 +9,17 @@ OpenAPI at `/docs` is the executable schema. All endpoints use `/api/v1` and JSO
 | `POST /citizens/onboarding/nid/extract` | Citizen bearer | Encrypt NID document and return a local-OCR candidate |
 | `POST /citizens/onboarding/complete` | Citizen bearer | Confirm unique NID and encrypted profile fields |
 | `POST /citizens/cases` | Onboarded citizen bearer | Create case; returns ID and passphrase once |
+| `POST /exposure/email/check` | Citizen bearer | Server-side XposedOrNot email breach check; see [exposure-check.md](exposure-check.md) |
+| `GET /exposure/email/checks` | Citizen bearer | List the citizen's saved past checks |
+| `GET`/`POST /exposure/email/monitoring` | Citizen bearer | List/enable monitoring for the citizen's own account email |
+| `PUT /exposure/email/monitoring/{id}` | Citizen bearer, owner only | Pause/resume/disable a monitoring subscription |
+| `POST /exposure/email/monitoring/{id}/delete` | Citizen bearer, owner only | Delete a monitoring subscription and its events/alerts |
+| `GET /exposure/alerts` | Citizen bearer | List the citizen's exposure alerts |
+| `GET`/`POST /exposure/domains` | Citizen bearer | List/register a domain; returns a one-time DNS verification token |
+| `POST /exposure/domains/{id}/verify` | Citizen bearer, owner only | Server-side DNS TXT ownership verification |
+| `POST /exposure/domains/{id}/regenerate-token` | Citizen bearer, owner only | Issue a new verification token |
+| `GET /exposure/domains/{id}` | Citizen bearer, owner only, verified domain | Domain dashboard; reports `provider_authorized: false` until configured |
+| `POST /admin/exposure-monitoring/run` | Administrator bearer | Run one monitoring sweep; no-op unless continuous monitoring is authorized |
 | `POST /cases/anonymous` | Disabled by default | Legacy local-only anonymous creation path |
 | `POST /cases/track` | Case ID and passphrase in body | View case and status timeline |
 | `POST /cases/identity/otp/start` | Case credentials | Start development mock OTP; real provider unconfigured |

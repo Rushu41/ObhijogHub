@@ -16,3 +16,5 @@
 | Documentation and approval | `docs/testing.md` records current commands and results; the phase plan marks simulations and unfinished work. | **Partial.** Reconcile every document with the final integrated commit and obtain required privacy, security, and legal review before live use. |
 
 Do not mark this checklist complete merely because CI or a preview deployment is green. The planned partner police workflow, trusted timestamping, real OTP, malware scanning, retention/legal hold, and evaluated ML remain unavailable or unreviewed.
+
+**New, not yet merged (branch `codex/exposure-check`):** the Citizen Data Exposure Check module (email breach search, domain ownership verification, and monitoring scaffolding). API 66 passed at 80% coverage; browser suite 31 passed; migration verified up and down on a disposable PostgreSQL 16 container. Domain breach data and automated monitoring are both intentionally disabled pending an authorized XposedOrNot plan; see [exposure-check.md](exposure-check.md). This crosses backend ownership and needs Person 1/2 agreement before merge, same as the response-clock and queue-filter branches.

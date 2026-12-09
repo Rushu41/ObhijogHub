@@ -26,8 +26,12 @@ def main(directory: Path) -> None:
         POLICE_PILOT_ENABLED="false",
         ML_SERVICE_URL="",
         ML_INTERNAL_TOKEN="",
+        # Never contact the real XposedOrNot provider during browser tests.
+        XON_EMAIL_CHECK_ENABLED="false",
+        XON_DOMAIN_MONITORING_ENABLED="false",
+        XON_CONTINUOUS_MONITORING_ENABLED="false",
     )
-    for key in ("IDENTITY_KEY_BASE64", "EVIDENCE_KEY_BASE64", "PHONE_HMAC_KEY_BASE64"):
+    for key in ("IDENTITY_KEY_BASE64", "EVIDENCE_KEY_BASE64", "PHONE_HMAC_KEY_BASE64", "EXPOSURE_KEY_BASE64", "EXPOSURE_HMAC_KEY_BASE64"):
         os.environ[key] = base64.b64encode(secrets.token_bytes(32)).decode()
 
     import uvicorn

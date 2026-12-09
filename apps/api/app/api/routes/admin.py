@@ -206,6 +206,20 @@ def category_upsert(slug: str, payload: CategoryIn, db: DB, admin: Admin):
     return {"id": row.id, "slug": row.slug}
 
 
+@router.post("/exposure-monitoring/run")
+def run_exposure_monitoring(db: DB, admin: Admin):
+    """Run one exposure-monitoring sweep. No-op unless continuous monitoring is authorized."""
+    from app.services.exposure_monitoring import run_email_monitoring_sweep
+
+    run = run_email_monitoring_sweep(db, admin.id)
+    return {
+        "status": run.status,
+        "checked_count": run.checked_count,
+        "new_events_count": run.new_events_count,
+        "error_message": run.error_message,
+    }
+
+
 @router.get("/analytics")
 def analytics(db: DB, admin: Admin):
     by_status = db.execute(select(Case.status, func.count()).group_by(Case.status)).all()

@@ -3,7 +3,7 @@ import { Form, useFeedbackError } from './Feedback'
 import type { Created, Case, Staff, Credentials } from './api'
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
 import { caseActions, citizenApi, onSessionExpired, post } from './api'
-import { safetySignals, copy, dateTime, eventText, statusLabel, ui, type Lang } from './locales'
+import { safetySignals, copy, dateTime, eventText, exposureText, statusLabel, ui, type Lang } from './locales'
 import CaseWorkspace from './CaseWorkspace'
 import SupportDirectory from './SupportDirectory'
 import CitizenAuth from './CitizenAuth'
@@ -16,8 +16,9 @@ const ReviewerWorkspace = lazy(() => import('./ReviewerWorkspace'))
 const PoliceWorkspace = lazy(() => import('./PoliceWorkspace'))
 const AdminWorkspace = lazy(() => import('./AdminWorkspace'))
 const HeroScene = lazy(() => import('./HeroScene'))
+const ExposureCheck = lazy(() => import('./ExposureCheck'))
 
-type View = 'home' | 'citizen' | 'onboarding' | 'report' | 'created' | 'track' | 'witness' | 'staff'
+type View = 'home' | 'citizen' | 'onboarding' | 'report' | 'created' | 'track' | 'witness' | 'staff' | 'exposure'
 
 function Shield() {
   return <div className="hero-scene"><div className="scene-fallback"><div className="scene-fallback-shield"><span>✓</span></div></div></div>
@@ -47,8 +48,10 @@ export default function App() {
   const [view, setView] = useState<View>(() => {
     const route = window.location.hash.slice(1)
     if (route === 'report') return 'citizen'
+    if (route === 'exposure') return 'citizen'
     return route === 'track' || route === 'witness' || route === 'staff' ? route : 'home'
   })
+  const [postLoginView, setPostLoginView] = useState<View | null>(() => window.location.hash.slice(1) === 'exposure' ? 'exposure' : null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useFeedbackError(lang)
   const [created, setCreated] = useState<Created | null>(null)
@@ -100,7 +103,7 @@ export default function App() {
 
 
   useEffect(() => {
-    const viewName = view === 'home' ? t.name : view === 'witness' ? (ui[lang].witnessTitle) : view === 'staff' ? t.staff : view === 'track' ? t.track : t.report
+    const viewName = view === 'home' ? t.name : view === 'witness' ? (ui[lang].witnessTitle) : view === 'staff' ? t.staff : view === 'exposure' ? exposureText[lang].nav : view === 'track' ? t.track : t.report
     document.title = `${viewName} · ${t.name}`
     document.documentElement.lang = lang
   }, [lang, t, view])
@@ -140,7 +143,7 @@ export default function App() {
     setCredentials(null)
     if (view === 'created') setCreated(null)
     if (updateHistory) {
-      const route = ['citizen', 'onboarding', 'created'].includes(next) ? 'report' : next
+      const route = ['citizen', 'onboarding', 'created'].includes(next) ? (postLoginView === 'exposure' ? 'exposure' : 'report') : next
       if (window.location.hash !== '#' + route) window.history.pushState(null, '', '#' + route)
     }
     setView(next)
@@ -156,7 +159,8 @@ export default function App() {
         return
       }
       if (hash === 'main') return
-      if (hash === 'report') navigate(!citizen ? 'citizen' : citizen.onboarding_required ? 'onboarding' : 'report', false)
+      if (hash === 'report') { setPostLoginView(null); navigate(!citizen ? 'citizen' : citizen.onboarding_required ? 'onboarding' : 'report', false) }
+      else if (hash === 'exposure') { setPostLoginView('exposure'); navigate(citizen ? 'exposure' : 'citizen', false); return }
       else navigate(hash === 'track' || hash === 'staff' || hash === 'witness' ? hash : 'home', false)
     }
     window.addEventListener('popstate', followLocation)
@@ -171,9 +175,15 @@ export default function App() {
   }, [view, savedPass])
 
   function startReport() {
+    setPostLoginView(null)
     if (!citizen) navigate('citizen')
     else if (citizen.onboarding_required) navigate('onboarding')
     else navigate('report')
+  }
+
+  function goExposureCheck() {
+    setPostLoginView('exposure')
+    navigate(citizen ? 'exposure' : 'citizen')
   }
 
   async function createCase(event: FormEvent<HTMLFormElement>) {
@@ -266,6 +276,7 @@ export default function App() {
         <button disabled={busy} onClick={startReport} className={['citizen', 'onboarding', 'report'].includes(view) ? 'active' : ''}>{t.report}</button>
         <button disabled={busy} onClick={() => navigate('track')} className={view === 'track' ? 'active' : ''}>{t.track}</button>
         <button disabled={busy} onClick={() => navigate('witness')} className={view === 'witness' ? 'active' : ''}>{ui[lang].witness}</button>
+        <button disabled={busy} onClick={goExposureCheck} className={view === 'exposure' ? 'active' : ''}>{exposureText[lang].nav}</button>
         <button disabled={busy} onClick={() => navigate('staff')} className={view === 'staff' ? 'active' : ''}>{t.staff}</button>
       </nav>
       {citizen && <button disabled={busy} className="citizen-chip" onClick={() => void citizenSignOut()} title={ui[lang].citizenLogout}>{citizen.email}<span>×</span></button>}
@@ -297,11 +308,20 @@ export default function App() {
         <SupportDirectory lang={lang} />
       </>}
 
-      {view === 'citizen' && <CitizenAuth lang={lang} onAuthenticated={session => { if (renderGeneration !== generation.current) return; setExpired(false); setCitizen(session); setView(session.onboarding_required ? 'onboarding' : 'report') }} />}
+      {view === 'citizen' && <CitizenAuth lang={lang} onAuthenticated={session => {
+        if (renderGeneration !== generation.current) return
+        setExpired(false); setCitizen(session)
+        if (postLoginView === 'exposure') { setView('exposure'); window.history.replaceState(null, '', '#exposure') }
+        else setView(session.onboarding_required ? 'onboarding' : 'report')
+      }} />}
 
       {view === 'onboarding' && citizen && <CitizenOnboarding lang={lang} session={citizen} onComplete={() => { if (renderGeneration !== generation.current) return; setCitizen({ ...citizen, onboarding_required: false }); setView('report') }} />}
 
       {view === 'witness' && <WitnessPortal lang={lang} />}
+
+      {view === 'exposure' && citizen && <Suspense fallback={<p role="status">{ui[lang].loading}</p>}>
+        <ExposureCheck lang={lang} token={citizen.token} accountEmail={citizen.email} />
+      </Suspense>}
 
       {view === 'report' && <section className="work-panel">
         <div className="panel-heading"><span className="eyebrow">{t.anonymous}</span><h1>{t.report}</h1><p>{t.anonymousText}</p></div>

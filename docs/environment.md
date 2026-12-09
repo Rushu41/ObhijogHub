@@ -21,6 +21,13 @@ Copy `.env.example` to `.env` in the repository root. The local application read
 | `POLICE_PILOT_ENABLED` | Keep `false`. A configured partner, privacy review, and pilot procedure are required before enabling it outside fictional demo data. |
 | `ML_SERVICE_URL` | Leave blank to disable analysis. For local rule-based demo, use `http://127.0.0.1:8001` and start the ML service separately. |
 | `ML_INTERNAL_TOKEN` | Optional for local demo; set the same long random secret for API and ML service if enabling analysis. Required outside development. |
+| `EXPOSURE_KEY_BASE64` | Fourth unique 32-byte base64 key from `python scripts/create_dev_secrets.py`. Encrypts stored exposure-check emails; keep it distinct from the identity and evidence keys. |
+| `EXPOSURE_HMAC_KEY_BASE64` | Fifth unique 32-byte base64 key from the same command. Used only for keyed lookup/deduplication of exposure emails, never for decryption. |
+| `XON_BASE_URL` | `https://api.xposedornot.com`. The citizen email-check endpoint needs no API key. |
+| `XON_EMAIL_CHECK_ENABLED` | `true` to allow the email breach check; `false` disables it and the UI shows a real service error instead of a false clean result. |
+| `XON_EMAIL_DAILY_LIMIT` / `XON_EMAIL_HOURLY_LIMIT` / `XON_EMAIL_PER_SECOND_LIMIT` | Conservative application-side limits, shared globally across API instances through a database ledger, kept below the documented provider limits. |
+| `XON_DOMAIN_MONITORING_ENABLED` / `XON_DOMAIN_API_KEY` / `XON_PLATFORM_API_KEY` | Leave disabled/blank. Domain breach monitoring requires a separately authorized XposedOrNot domain plan that is not configured in this prototype. |
+| `XON_CONTINUOUS_MONITORING_ENABLED` | Leave `false`. Citizens can still save monitoring subscriptions; automated checks only run once this and an authorized plan exist. |
 
 Set `BOOTSTRAP_ADMIN_PASSWORD` as a **temporary terminal environment variable** immediately before `python scripts/bootstrap_admin.py --email admin@example.test`. It must have at least 16 characters. In PowerShell: `$env:BOOTSTRAP_ADMIN_PASSWORD = 'your unique long password'`. Clear it after bootstrap: `Remove-Item Env:BOOTSTRAP_ADMIN_PASSWORD`. The script shows the TOTP setup secret once; add it to an authenticator app and store it securely. Do not put the bootstrap password in `.env` or commit it.
 

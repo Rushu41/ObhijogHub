@@ -48,6 +48,12 @@ button:disabled{cursor:not-allowed}
 @media(max-width:850px){.citizen-chip{order:2;margin-left:auto;max-width:145px}.language{order:2}.header nav{order:3;overflow-x:auto;justify-content:flex-start}.header nav button{white-space:nowrap;flex:none}}
 .password-field{position:relative}.password-field input{padding-right:128px}.password-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#087376;font:inherit;font-size:.72rem;font-weight:800;padding:7px;cursor:pointer}.password-toggle:focus-visible{outline:2px solid #087376;outline-offset:2px}
 
+/* Citizen Data Exposure Check */
+.exposure-panel .hint{font-size:.78rem;color:#5c7777;line-height:1.6;margin-top:6px}
+.exposure-panel .warning{background:#fff6e5;border-left:3px solid #c98a1a;color:#6b4f12;padding:10px 14px;border-radius:6px;margin:10px 0}
+.exposure-panel .credential{margin:10px 0}
+.exposure-panel .credential div{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+
 /* Citizen journeys */
 .scene-stage { position: absolute; inset: 0; }
 .report-guide { max-width: 55rem; margin: 2.5rem 0; }

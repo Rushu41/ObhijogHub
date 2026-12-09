@@ -1,5 +1,22 @@
 # Verification status (28 November 2026)
 
+## Citizen Data Exposure Check (9 December 2026, branch codex/exposure-check)
+
+Built on a fresh worktree from `team/staff-release-qa` (not stacked on the
+response-clock or queue-filter branches), so these counts are independent of
+the numbers in the sections below.
+
+- API: `cd apps/api; .venv/Scripts/python.exe -m pytest -q` — 66 passed (42 existing + 24 new in `tests/test_exposure.py`), 1 dependency deprecation warning.
+- API coverage: `coverage run --source=app -m pytest -q` then `coverage report --fail-under=60` — 80% total, well above the gate.
+- API lint: `ruff check app tests` — passed. The new migration has the same historical-style `Union`/`Sequence` typing findings as every other Alembic revision in this repository; `ruff check app` alone (excluding migrations) is clean.
+- Migration: `alembic upgrade head` and `alembic downgrade -1` then `upgrade head` both ran cleanly on a disposable PostgreSQL 16 container from a clean history through every existing migration to `a1b2c3d4e5f6`. The container was removed afterward; this was never run against the hosted Render database.
+- Web: `npm run typecheck` and `npm run build` both passed, with `ExposureCheck.tsx` compiled as its own lazy-loaded chunk.
+- Browser: `npm run test:e2e` — 31 passed (27 existing + 4 new in `e2e/exposure.spec.ts`), with `E2E_PYTHON` set to the local virtual environment and `E2E_BROWSER_CHANNEL=chrome`. The new tests use the real FastAPI service with `XON_EMAIL_CHECK_ENABLED=false` (no real XposedOrNot request is ever made in CI) and cover: guest redirect to citizen login and return to `/#exposure` after sign-in, the confirmation-checkbox requirement, an honest 503 service error shown instead of a false "no breach" result, monitoring restricted to the signed-in account email with the "not yet authorized" warning visible, and domain registration showing a one-time DNS token with a correctly failing verification against a fictional domain with no real DNS record.
+- All 27 pre-existing citizen and staff Playwright journeys were rerun unchanged and still pass, confirming the new header item and routes do not disturb anonymous complaint submission or any other existing flow.
+
+**Not tested:** a real XposedOrNot API call (by design, per the task's "no real provider requests during ordinary CI tests" requirement), a real authorized domain-breach response (no such plan exists), and an actual scheduled/cron-triggered monitoring run (there is no scheduler; see [exposure-check.md](exposure-check.md)).
+
+
 ## Automated verification workflow (5 December 2026)
 
 `.github/workflows/verify.yml` now defines read-only GitHub Actions jobs for API tests, a 60% backend line-coverage gate and maintained-code lint, pilot HTTP privacy tests, ML suggestion tests, web typecheck/build, all 27 citizen/staff Playwright journeys, and a fresh PostgreSQL 16 migration followed by two seed runs and a row-count assertion. It runs for pull requests and pushes to `main`, plus manual dispatch. No deployment, production credentials, or local `.env` are used. The browser fixture generates disposable keys and fictional data.

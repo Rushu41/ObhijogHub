@@ -12,6 +12,10 @@ The repository is a **local student prototype**. It implements a report, review,
 
 No real victim data should be entered until the remaining privacy and security work is complete. A local timestamp is not a trusted timestamp. The mock OTP does not prove phone ownership. No police or platform submission occurs automatically.
 
+## Citizen Data Exposure Check (branch codex/exposure-check, not merged)
+
+A new, citizen-only module lets an authenticated citizen check an email against XposedOrNot's breach index, register and verify domain ownership via DNS TXT, and save an opt-in monitoring subscription. Email checking and domain-ownership verification are fully functional and tested. Domain breach data and automated continuous monitoring are implemented end to end (adapter, scheduling, deduplication, alerts) but kept disabled until an authorized XposedOrNot domain/platform plan is configured, so they currently run as a documented no-op rather than a hidden failure. See [exposure-check.md](exposure-check.md) for the full design and limitations.
+
 ## Person 4 integration status
 
 The administrator workspace currently supports unit creation, staff creation and listing, support-directory entry creation and editing, internal pilot routing, aggregate status/severity counts, and paged read-only audit entries. Units, staff, and audit entries can be loaded beyond the first page. Officer/supervisor creation requires a unit, and the shown-once TOTP setup secret can be hidden. The audit screen displays entries but does not claim hash-chain verification. Severity-rule, category, and legal-rule write endpoints exist, but the administrator workspace does not yet expose them. The API lacks administrator list endpoints for configuration records, so a complete edit-and-review interface needs a coordinated API contract. The public support-directory read endpoint returns active entries only; inactive entries cannot currently be reviewed in the administrator UI.

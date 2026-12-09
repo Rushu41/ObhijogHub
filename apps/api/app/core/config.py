@@ -26,6 +26,18 @@ class Settings(BaseSettings):
     require_citizen_login: bool = True
     ml_service_url: str = ""
     ml_internal_token: str = ""
+    exposure_key_base64: str = ""
+    exposure_hmac_key_base64: str = ""
+    xon_base_url: str = "https://api.xposedornot.com"
+    xon_email_check_enabled: bool = True
+    xon_email_check_details: bool = True
+    xon_email_daily_limit: int = 80
+    xon_email_hourly_limit: int = 20
+    xon_email_per_second_limit: int = 1
+    xon_domain_monitoring_enabled: bool = False
+    xon_continuous_monitoring_enabled: bool = False
+    xon_domain_api_key: str = ""
+    xon_platform_api_key: str = ""
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[4] / ".env", extra="ignore"
     )

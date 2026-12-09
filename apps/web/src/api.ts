@@ -41,13 +41,13 @@ export function onSessionExpired(listener: (token: string) => void) {
   return () => { expiredListeners.delete(listener) }
 }
 
-async function request(path: string, body?: unknown, token?: string, signal?: AbortSignal) {
+async function request(path: string, body?: unknown, token?: string, signal?: AbortSignal, method?: string) {
   const headers = new Headers()
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const multipart = body instanceof FormData
   if (body !== undefined && !multipart) headers.set('Content-Type', 'application/json')
   const response = await fetch(`${API}/api/v1${path}`, {
-    method: body === undefined ? 'GET' : 'POST', headers, signal, cache: 'no-store',
+    method: method || (body === undefined ? 'GET' : 'POST'), headers, signal, cache: 'no-store',
     body: multipart ? body : JSON.stringify(body),
   })
   if (!response.ok) {
@@ -69,6 +69,11 @@ export async function post<T>(path: string, body: unknown, token?: string, signa
 
 export async function get<T>(path: string, token?: string, signal?: AbortSignal): Promise<T> {
   return (await request(path, undefined, token, signal)).json()
+}
+
+export async function put<T>(path: string, body: unknown, token?: string, signal?: AbortSignal): Promise<T> {
+  const response = await request(path, body, token, signal, 'PUT')
+  return response.status === 204 ? undefined as T : response.json()
 }
 
 export async function downloadFile(path: string, credentials: Credentials, filename: string) {
@@ -129,6 +134,71 @@ export const publicApi = {
   invitation: (token: string) => post<Invite>('/witness/invitation', { token }),
   statement: (body: { token: string; statement: string; contact: string; contact_consent: boolean; truth_attested: boolean }) =>
     post('/witness/statement', body),
+}
+
+export type ExposureBreach = {
+  name: string
+  exposed_categories: string[]
+  breach_date: string | null
+  verified: boolean | null
+  reference_url: string | null
+}
+export type ExposureResult = {
+  breach_count: number
+  breaches: ExposureBreach[]
+  exposed_fields: string[]
+  attribution: string
+  attribution_url: string
+}
+export type MonitoredEmailItem = {
+  id: string
+  email: string
+  status: 'active' | 'paused' | 'disabled'
+  last_checked_at: string | null
+  next_check_at: string | null
+  check_frequency_minutes: number
+}
+export type ExposureAlertItem = { id: string; text: string; created_at: string; read: boolean }
+export type MonitoredDomainItem = {
+  id: string
+  domain: string
+  status: 'pending' | 'verified' | 'failed'
+  monitoring_enabled: boolean
+  verified_at: string | null
+  last_checked_at: string | null
+  next_check_at: string | null
+}
+export type DomainRegistered = MonitoredDomainItem & {
+  verification_token: string
+  verification_host: string
+  verification_record_type: string
+  verification_record_value: string
+  warning: string
+}
+export type DomainDashboard = MonitoredDomainItem & { provider_authorized: boolean; note: string }
+
+export const exposureApi = {
+  checkEmail: (email: string, confirmed: boolean, save: boolean, token: string) =>
+    post<ExposureResult>('/exposure/email/check', { email, confirmed_authorized: confirmed, save_result: save }, token),
+  listMonitoring: (token: string) => get<{ items: MonitoredEmailItem[]; monitoring_authorized: boolean }>('/exposure/email/monitoring', token),
+  enableMonitoring: (email: string, token: string) =>
+    post<{ id: string; status: string; monitoring_authorized: boolean; warning: string | null }>(
+      '/exposure/email/monitoring', { email, confirmed_authorized: true }, token,
+    ),
+  setMonitoringStatus: (id: string, status: string, token: string) =>
+    put<{ id: string; status: string }>(`/exposure/email/monitoring/${encodeURIComponent(id)}`, { status }, token),
+  deleteMonitoring: (id: string, token: string) =>
+    post<void>(`/exposure/email/monitoring/${encodeURIComponent(id)}/delete`, {}, token),
+  listAlerts: (token: string) => get<Items<ExposureAlertItem>>('/exposure/alerts', token),
+  listDomains: (token: string) => get<Items<MonitoredDomainItem>>('/exposure/domains', token),
+  createDomain: (domain: string, token: string) => post<DomainRegistered>('/exposure/domains', { domain }, token),
+  regenerateDomainToken: (id: string, token: string) =>
+    post<{ verification_token: string; verification_record_value: string; warning: string }>(
+      `/exposure/domains/${encodeURIComponent(id)}/regenerate-token`, {}, token,
+    ),
+  verifyDomain: (id: string, token: string) =>
+    post<MonitoredDomainItem & { verified: boolean }>(`/exposure/domains/${encodeURIComponent(id)}/verify`, {}, token),
+  domainDashboard: (id: string, token: string) => get<DomainDashboard>(`/exposure/domains/${encodeURIComponent(id)}`, token),
 }
 
 export const caseActions = {

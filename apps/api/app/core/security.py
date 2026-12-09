@@ -72,6 +72,20 @@ def decrypt_identity_bytes(value: bytes) -> bytes:
     return AESGCM(_key("identity_key_base64")).decrypt(value[:12], value[12:], None)
 
 
+def encrypt_exposure(value: str) -> bytes:
+    nonce = secrets.token_bytes(12)
+    return nonce + AESGCM(_key("exposure_key_base64")).encrypt(nonce, value.encode(), None)
+
+
+def decrypt_exposure(value: bytes) -> str:
+    return AESGCM(_key("exposure_key_base64")).decrypt(value[:12], value[12:], None).decode()
+
+
+def exposure_lookup(normalized: str) -> str:
+    """Keyed HMAC for safe lookup/deduplication of exposure emails, distinct from identity keys."""
+    return hmac.new(_key("exposure_hmac_key_base64"), normalized.encode(), hashlib.sha256).hexdigest()
+
+
 def phone_lookup(normalized: str) -> str:
     return hmac.new(_key("phone_hmac_key_base64"), normalized.encode(), hashlib.sha256).hexdigest()
 
