@@ -27,7 +27,7 @@ const words = {
     analyze: 'নিয়মভিত্তিক পরামর্শ দেখুন', analysisNote: 'এগুলো পরীক্ষামূলক অনুমান। পরামর্শ নিশ্চিত বা বাতিল করলেও কেসের সিদ্ধান্ত বদলায় না।', noPredictions: 'এখনো কোনো পরামর্শ নেই।', confirmPrediction: 'পরামর্শ নিশ্চিত করুন', dismissPrediction: 'পরামর্শ বাতিল করুন', predictionSaved: 'পরামর্শের পর্যালোচনা সংরক্ষিত হয়েছে।', pendingPrediction: 'অপেক্ষমান', confirmedPrediction: 'নিশ্চিত', dismissedPrediction: 'বাতিল',
     evidence: 'প্রমাণ', reveal: 'সতর্কতা: ছবি দেখুন', hideEvidence: 'ছবি আড়াল করুন', revealNote: 'ছবিতে সংবেদনশীল বিষয় থাকতে পারে। দেখার ঘটনা অডিট তালিকায় যুক্ত হবে।', unavailable: 'এই ধরনের ফাইলের পরিচয়মুক্ত কপি নেই।',
     witnesses: 'সাক্ষীর বক্তব্য', noWitnesses: 'কোনো সাক্ষীর বক্তব্য নেই।', falseReport: 'মানব পর্যালোচনায় মিথ্যা প্রতিবেদন হিসেবে নথিভুক্ত করুন', falseReason: 'যে প্রমাণে সিদ্ধান্ত নিয়েছেন', falseConfirm: 'আমি নিশ্চিত করেছি যে এই প্রতিবেদনটি ইচ্ছাকৃতভাবে মিথ্যা এবং সিদ্ধান্তের প্রমাণ নথিভুক্ত করেছি।', falseAction: 'মিথ্যা প্রতিবেদন নথিভুক্ত করুন', falseWarning: 'এই সিদ্ধান্ত ৩০ দিনের গণনায় যুক্ত হবে। পঞ্চম সিদ্ধান্তে অ্যাকাউন্ট স্থগিত ও আইনগত পর্যালোচনার জন্য চিহ্নিত হবে; স্বয়ংক্রিয় পুলিশ অভিযোগ হবে না।',
-    appeals: 'অপেক্ষমান আপিল', noAppeals: 'কোনো আপিল অপেক্ষমান নেই।', appeal: 'আপিল পর্যালোচনা', statement: 'নাগরিকের বক্তব্য', originalFinding: 'মূল সিদ্ধান্তের কারণ', outcome: 'আপিলের সিদ্ধান্ত', uphold: 'সিদ্ধান্ত বহাল রাখুন', overturn: 'সিদ্ধান্ত বাতিল করুন', appealReason: 'সিদ্ধান্তের বিস্তারিত কারণ', decideAppeal: 'আপিলের সিদ্ধান্ত সংরক্ষণ করুন', appealSaved: 'আপিলের সিদ্ধান্ত সংরক্ষিত হয়েছে।', reviewCase: 'সংশ্লিষ্ট কেস দেখুন', refresh: 'আবার লোড করুন', previous: 'আগের পাতা', next: 'পরের পাতা', page: 'পাতা', of: 'মোট', pageFilters: 'এই পাতার প্রতিবেদন বাছাই', filterNote: 'শুধু এই পাতার প্রতিবেদন বাছাই হবে। অন্য প্রতিবেদন দেখতে পরের পাতায় যান।', search: 'শিরোনাম বা অভিযোগ ID খুঁজুন', status: 'অবস্থা', all: 'সব', clearFilters: 'বাছাই মুছুন', noMatches: 'এই পাতায় বাছাই অনুযায়ী কোনো প্রতিবেদন নেই।', due: 'পর্যালোচনার সময়সীমা', overdue: 'সময় পেরিয়েছে', escalated: 'প্রশাসকের নজরে আনা হয়েছে', noTarget: 'এই গুরুত্বের জন্য সময়সীমা নির্ধারিত হয়নি',
+    appeals: 'অপেক্ষমান আপিল', noAppeals: 'কোনো আপিল অপেক্ষমান নেই।', appeal: 'আপিল পর্যালোচনা', statement: 'নাগরিকের বক্তব্য', originalFinding: 'মূল সিদ্ধান্তের কারণ', outcome: 'আপিলের সিদ্ধান্ত', uphold: 'সিদ্ধান্ত বহাল রাখুন', overturn: 'সিদ্ধান্ত বাতিল করুন', appealReason: 'সিদ্ধান্তের বিস্তারিত কারণ', decideAppeal: 'আপিলের সিদ্ধান্ত সংরক্ষণ করুন', appealSaved: 'আপিলের সিদ্ধান্ত সংরক্ষিত হয়েছে।', reviewCase: 'সংশ্লিষ্ট কেস দেখুন', refresh: 'আবার লোড করুন', previous: 'আগের পাতা', next: 'পরের পাতা', page: 'পাতা', of: 'মোট', pageFilters: 'সারি বাছাই', filterNote: 'বাছাই সব খোলা প্রতিবেদনে প্রযোজ্য, শুধু এই পাতায় নয়।', search: 'শিরোনাম বা অভিযোগ ID খুঁজুন', status: 'অবস্থা', all: 'সব', clearFilters: 'বাছাই মুছুন', noMatches: 'এই বাছাই অনুযায়ী কোনো প্রতিবেদন নেই।', overdueFilter: 'পর্যালোচনার সময়', onlyOverdue: 'শুধু সময় পেরিয়েছে', notOverdue: 'সময় পেরোয়নি', due: 'পর্যালোচনার সময়সীমা', overdue: 'সময় পেরিয়েছে', escalated: 'প্রশাসকের নজরে আনা হয়েছে', noTarget: 'এই গুরুত্বের জন্য সময়সীমা নির্ধারিত হয়নি',
   },
   en: { queue: 'Review queue', empty: 'No reports are waiting now.', open: 'Open',
     back: 'Back to queue', decision: 'Human review decision', category: 'Suggested category',
@@ -40,7 +40,7 @@ const words = {
     analyze: 'Request rule-based suggestions', analysisNote: 'Development heuristics only. Confirming or dismissing a suggestion does not change the case decision.', noPredictions: 'No suggestions have been recorded.', confirmPrediction: 'Confirm suggestion', dismissPrediction: 'Dismiss suggestion', predictionSaved: 'Suggestion review saved.', pendingPrediction: 'Pending', confirmedPrediction: 'Confirmed', dismissedPrediction: 'Dismissed',
     evidence: 'Evidence', reveal: 'Reveal image deliberately', hideEvidence: 'Hide image', revealNote: 'This image may be sensitive. Every reveal is audited.', unavailable: 'A sanitised copy is not available for this file type.',
     witnesses: 'Witness statements', noWitnesses: 'No witness statements have been submitted.', falseReport: 'Record a human-confirmed false report', falseReason: 'Evidence supporting this decision', falseConfirm: 'I confirmed this report was intentionally false and documented the evidence for the decision.', falseAction: 'Record false report', falseWarning: 'This decision counts toward the rolling 30-day threshold. The fifth finding suspends the account and flags legal review; it does not automatically contact police.',
-    appeals: 'Pending appeals', noAppeals: 'No appeals are waiting.', appeal: 'Review appeal', statement: 'Citizen statement', originalFinding: 'Original finding reason', outcome: 'Appeal outcome', uphold: 'Uphold finding', overturn: 'Overturn finding', appealReason: 'Detailed reason for the decision', decideAppeal: 'Save appeal decision', appealSaved: 'Appeal decision saved.', reviewCase: 'View related case', refresh: 'Reload', previous: 'Previous page', next: 'Next page', page: 'Page', of: 'of', pageFilters: 'Filter this page', filterNote: 'Filters apply only to reports on this page. Use the next page to inspect other reports.', search: 'Search title or complaint ID', status: 'Status', all: 'All', clearFilters: 'Clear filters', noMatches: 'No reports on this page match these filters.', due: 'Review due', overdue: 'Overdue', escalated: 'Flagged for administrator', noTarget: 'No response target configured for this severity',
+    appeals: 'Pending appeals', noAppeals: 'No appeals are waiting.', appeal: 'Review appeal', statement: 'Citizen statement', originalFinding: 'Original finding reason', outcome: 'Appeal outcome', uphold: 'Uphold finding', overturn: 'Overturn finding', appealReason: 'Detailed reason for the decision', decideAppeal: 'Save appeal decision', appealSaved: 'Appeal decision saved.', reviewCase: 'View related case', refresh: 'Reload', previous: 'Previous page', next: 'Next page', page: 'Page', of: 'of', pageFilters: 'Filter the queue', filterNote: 'Filters search every open report, not just this page.', search: 'Search title or complaint ID', status: 'Status', all: 'All', clearFilters: 'Clear filters', noMatches: 'No reports match these filters.', overdueFilter: 'Review time', onlyOverdue: 'Overdue only', notOverdue: 'Not overdue', due: 'Review due', overdue: 'Overdue', escalated: 'Flagged for administrator', noTarget: 'No response target configured for this severity',
   },
 }
 
@@ -54,6 +54,8 @@ export default function ReviewerWorkspace({ lang, staff }: { lang: Lang; staff: 
   const [filterQuery, setFilterQuery] = useState('')
   const [filterSeverity, setFilterSeverity] = useState('all')
   const [filterStatus, setFilterStatus] = useState('all')
+  const [filterOverdue, setFilterOverdue] = useState('all')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [detail, setDetail] = useState<Detail | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
   const [notes, setNotes] = useState<Note[]>([])
@@ -84,8 +86,17 @@ export default function ReviewerWorkspace({ lang, staff }: { lang: Lang; staff: 
     setRevealed(previous => { const next = { ...previous }; delete next[id]; return next })
   }
 
+  function queueParams(offset: number) {
+    const params = new URLSearchParams({ limit: '20', offset: String(offset) })
+    if (debouncedQuery) params.set('q', debouncedQuery)
+    if (filterSeverity !== 'all') params.set('severity', filterSeverity)
+    if (filterStatus !== 'all') params.set('status', filterStatus)
+    if (filterOverdue !== 'all') params.set('overdue', filterOverdue)
+    return params.toString()
+  }
+
   async function refreshQueue(offset = queueOffset) {
-    const result = await get<{ items: QueueItem[]; total: number }>(`/review/queue?limit=20&offset=${offset}`, staff.token)
+    const result = await get<{ items: QueueItem[]; total: number }>(`/review/queue?${queueParams(offset)}`, staff.token)
     setQueue(result.items); setQueueTotal(result.total)
     if (offset > 0 && result.items.length === 0) setQueueOffset(Math.max(0, Math.floor((result.total - 1) / 20) * 20))
   }
@@ -128,7 +139,8 @@ export default function ReviewerWorkspace({ lang, staff }: { lang: Lang; staff: 
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)) }
     finally { setBusy(false) }
   }
-  useEffect(() => { if (staff.role === 'reviewer' || staff.role === 'administrator') { setQueueLoading(true); setQueueError(''); void refreshQueue(queueOffset).catch(cause => { setQueue([]); setQueueError(cause instanceof Error ? cause.message : String(cause)) }).finally(() => setQueueLoading(false)) } }, [staff.token, staff.role, queueOffset])
+  useEffect(() => { if (staff.role === 'reviewer' || staff.role === 'administrator') { setQueueLoading(true); setQueueError(''); void refreshQueue(queueOffset).catch(cause => { setQueue([]); setQueueError(cause instanceof Error ? cause.message : String(cause)) }).finally(() => setQueueLoading(false)) } }, [staff.token, staff.role, queueOffset, debouncedQuery, filterSeverity, filterStatus, filterOverdue])
+  useEffect(() => { const timer = window.setTimeout(() => { setDebouncedQuery(filterQuery.trim()); setQueueOffset(0) }, 300); return () => window.clearTimeout(timer) }, [filterQuery])
   useEffect(() => { if (staff.role === 'reviewer' || staff.role === 'administrator') void refreshAppeals().catch(cause => setError(cause instanceof Error ? cause.message : String(cause))) }, [staff.token, staff.role])
   useEffect(() => () => { pendingReveal.current?.abort(); urls.current.forEach(url => URL.revokeObjectURL(url)); urls.current.clear() }, [])
 
@@ -225,12 +237,7 @@ export default function ReviewerWorkspace({ lang, staff }: { lang: Lang; staff: 
     return <small>{t.due}: {due}{item.review_overdue && <strong> · {t.overdue}</strong>}{item.review_escalated_at && <strong> · {t.escalated}</strong>}</small>
   }
 
-  const query = filterQuery.trim().toLocaleLowerCase()
-  const filteredQueue = queue.filter(item =>
-    (filterSeverity === 'all' || item.severity === filterSeverity) &&
-    (filterStatus === 'all' || item.status === filterStatus) &&
-    (!query || `${item.title} ${item.complaint_id}`.toLocaleLowerCase().includes(query))
-  )
+  const hasFilters = Boolean(debouncedQuery) || filterSeverity !== 'all' || filterStatus !== 'all' || filterOverdue !== 'all'
   if (staff.role !== 'reviewer' && staff.role !== 'administrator') return <p>{t.noAccess}</p>
   return <div className="review-workspace">
     {error && <p className="error" role="alert">{error}</p>}
@@ -268,8 +275,8 @@ export default function ReviewerWorkspace({ lang, staff }: { lang: Lang; staff: 
     </> : <>
       <section className="workspace-section"><h2>{t.appeals}</h2><button className="text-button" disabled={busy} onClick={() => void refreshAppeals().catch(cause => setError(cause instanceof Error ? cause.message : String(cause)))}>{t.refresh}</button>{appeals.length ? <ul className="queue-list">{appeals.map(item => <li key={item.id}><div><strong>{item.complaint_id}</strong><small>{new Date(item.submitted_at).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-BD')}</small></div><button className="secondary" disabled={busy} onClick={() => void openAppeal(item.id)}>{t.appeal}</button></li>)}</ul> : <p>{t.noAppeals}</p>}</section>
       <h2>{t.queue}</h2>
-      {queue.length > 0 && <section className="workspace-section"><h3>{t.pageFilters}</h3><p>{t.filterNote}</p><label htmlFor="review-filter-query">{t.search}</label><input id="review-filter-query" type="search" value={filterQuery} onChange={event => setFilterQuery(event.target.value)} /><label htmlFor="review-filter-severity">{t.severity}</label><select id="review-filter-severity" value={filterSeverity} onChange={event => setFilterSeverity(event.target.value)}><option value="all">{t.all}</option>{['Critical', 'High', 'Medium', 'Low'].map(value => <option key={value} value={value}>{value}</option>)}</select><label htmlFor="review-filter-status">{t.status}</label><select id="review-filter-status" value={filterStatus} onChange={event => setFilterStatus(event.target.value)}><option value="all">{t.all}</option><option value="Submitted">Submitted</option><option value="Reviewed">Reviewed</option></select><button className="text-button" onClick={() => { setFilterQuery(''); setFilterSeverity('all'); setFilterStatus('all') }}>{t.clearFilters}</button></section>}
-      {queueLoading ? <p role="status">{t.loading}</p> : queueError ? <p className="error" role="alert">{queueError} <button className="text-button" onClick={() => { setQueueLoading(true); void refreshQueue(queueOffset).then(() => setQueueError('')).catch(cause => setQueueError(cause instanceof Error ? cause.message : String(cause))).finally(() => setQueueLoading(false)) }}>{t.refresh}</button></p> : queue.length ? filteredQueue.length ? <ul className="queue-list">{filteredQueue.map(item => <li key={item.id}><div><small>{item.complaint_id} · {item.status}</small><strong>{item.title}</strong><span className="status-chip">{item.severity}</span>{clockLabel(item)}</div><button className="secondary" disabled={busy} onClick={() => void open(item.id)}>{t.open}</button></li>)}</ul> : <p>{t.noMatches}</p> : <p>{t.empty}</p>}
+      <section className="workspace-section"><h3>{t.pageFilters}</h3><p>{t.filterNote}</p><label htmlFor="review-filter-query">{t.search}</label><input id="review-filter-query" type="search" value={filterQuery} onChange={event => setFilterQuery(event.target.value)} /><label htmlFor="review-filter-severity">{t.severity}</label><select id="review-filter-severity" value={filterSeverity} onChange={event => { setFilterSeverity(event.target.value); setQueueOffset(0) }}><option value="all">{t.all}</option>{['Critical', 'High', 'Medium', 'Low'].map(value => <option key={value} value={value}>{value}</option>)}</select><label htmlFor="review-filter-status">{t.status}</label><select id="review-filter-status" value={filterStatus} onChange={event => { setFilterStatus(event.target.value); setQueueOffset(0) }}><option value="all">{t.all}</option><option value="Submitted">Submitted</option><option value="Reviewed">Reviewed</option></select><label htmlFor="review-filter-overdue">{t.overdueFilter}</label><select id="review-filter-overdue" value={filterOverdue} onChange={event => { setFilterOverdue(event.target.value); setQueueOffset(0) }}><option value="all">{t.all}</option><option value="true">{t.onlyOverdue}</option><option value="false">{t.notOverdue}</option></select><button className="text-button" onClick={() => { setFilterQuery(''); setDebouncedQuery(''); setFilterSeverity('all'); setFilterStatus('all'); setFilterOverdue('all'); setQueueOffset(0) }}>{t.clearFilters}</button></section>
+      {queueLoading ? <p role="status">{t.loading}</p> : queueError ? <p className="error" role="alert">{queueError} <button className="text-button" onClick={() => { setQueueLoading(true); void refreshQueue(queueOffset).then(() => setQueueError('')).catch(cause => setQueueError(cause instanceof Error ? cause.message : String(cause))).finally(() => setQueueLoading(false)) }}>{t.refresh}</button></p> : queue.length ? <ul className="queue-list">{queue.map(item => <li key={item.id}><div><small>{item.complaint_id} · {item.status}</small><strong>{item.title}</strong><span className="status-chip">{item.severity}</span>{clockLabel(item)}</div><button className="secondary" disabled={busy} onClick={() => void open(item.id)}>{t.open}</button></li>)}</ul> : <p>{hasFilters ? t.noMatches : t.empty}</p>}
       {!queueError && queueTotal > 20 && <nav aria-label={t.queue} className="button-row"><button className="secondary" disabled={queueLoading || queueOffset === 0} onClick={() => setQueueOffset(Math.max(0, queueOffset - 20))}>{t.previous}</button><span aria-live="polite">{t.page} {Math.floor(queueOffset / 20) + 1} {t.of} {Math.ceil(queueTotal / 20)}</span><button className="secondary" disabled={queueLoading || queueOffset + 20 >= queueTotal} onClick={() => setQueueOffset(queueOffset + 20)}>{t.next}</button></nav>}
     </>}
   </div>

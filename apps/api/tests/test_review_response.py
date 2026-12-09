@@ -96,3 +96,48 @@ def test_unconfigured_and_reopened_case_gets_new_clock(http_client):
     assert item["review_overdue"] is False
     assert item["review_escalated_at"] is None
     assert client.post("/api/v1/admin/review-escalations/run", headers=admin).json()["newly_escalated"] == 0
+
+
+def test_queue_filters_apply_to_the_whole_queue_with_filtered_totals(http_client):
+    client, sessions = http_client
+    admin = staff_headers(client, sessions, "admin3@example.test", "administrator")
+    reviewer = staff_headers(client, sessions, "reviewer3@example.test", "reviewer")
+    old = utcnow() - timedelta(hours=3)
+    fresh = utcnow()
+    rows = [
+        ("OBH-Q-001", "Fictional alpha", "Critical", "Submitted", old),
+        ("OBH-Q-002", "Fictional beta", "Critical", "Reviewed", old),
+        ("OBH-Q-003", "Fictional 100% gamma", "Low", "Submitted", fresh),
+        ("OBH-Q-004", "Fictional delta", "Low", "Submitted", old),
+    ]
+    with sessions() as db:
+        for cid, title, severity, status, started in rows:
+            db.add(Case(
+                complaint_id=cid, title=title, description="Fictional text", severity=severity,
+                status=status, created_at=started, review_clock_started_at=started,
+            ))
+        db.commit()
+    for severity in ("Critical", "Low"):
+        response = client.put(f"/api/v1/admin/review-response-targets/{severity}", headers=admin,
+                              json={"minutes": 60, "reason": "Fictional response policy"})
+        assert response.status_code == 200
+
+    def ids(**params):
+        body = client.get("/api/v1/review/queue", headers=reviewer, params=params).json()
+        return {item["complaint_id"] for item in body["items"]}, body["total"]
+
+    assert ids()[1] == 4
+    assert ids(severity="Critical") == ({"OBH-Q-001", "OBH-Q-002"}, 2)
+    assert ids(status="Reviewed") == ({"OBH-Q-002"}, 1)
+    assert ids(q="delta") == ({"OBH-Q-004"}, 1)
+    assert ids(q="q-003") == ({"OBH-Q-003"}, 1)
+    assert ids(q="100%") == ({"OBH-Q-003"}, 1)
+    assert ids(q="%")[1] == 1  # wildcard characters are literal, not patterns
+    assert ids(overdue="true") == ({"OBH-Q-001", "OBH-Q-004"}, 2)
+    assert ids(overdue="false") == ({"OBH-Q-002", "OBH-Q-003"}, 2)
+    assert ids(severity="Low", overdue="true") == ({"OBH-Q-004"}, 1)
+    page = client.get("/api/v1/review/queue", headers=reviewer, params={"limit": 1, "offset": 1, "overdue": "true"}).json()
+    assert page["total"] == 2 and len(page["items"]) == 1
+    for bad in ({"severity": "Urgent"}, {"status": "Closed"}, {"overdue": "maybe"}, {"q": "x" * 81}):
+        assert client.get("/api/v1/review/queue", headers=reviewer, params=bad).status_code == 422
+    assert client.get("/api/v1/review/queue", params={"severity": "Low"}).status_code == 401

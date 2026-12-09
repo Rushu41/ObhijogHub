@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+﻿import { test, expect } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -43,7 +43,7 @@ test('administrator can update a support entry and see the saved value', async (
   await page.route('**/api/v1/admin/analytics', route => route.fulfill({ json: { status: {}, severity: {} } }))
   await page.route('**/api/v1/admin/review-response-targets', route => route.fulfill({ json: { items: [] } }))
   await page.route('**/api/v1/staff/users?*', route => route.fulfill({ json: { items: [{ id: 'admin-1', email: 'admin@example.test', role: 'administrator', active: true, unit_id: null }] } }))
-  await page.route('**/api/v1/support/directory', route => route.fulfill({ json: { items: [{ code: 'support-demo', name_en: 'Fictional help', name_bn: 'কাল্পনিক সহায়তা', phone, url: null, source_url: 'https://example.test/source', last_verified_at: '2026-11-28T00:00:00Z' }] } }))
+  await page.route('**/api/v1/support/directory', route => route.fulfill({ json: { items: [{ code: 'support-demo', name_en: 'Fictional help', name_bn: 'à¦•à¦¾à¦²à§à¦ªà¦¨à¦¿à¦• à¦¸à¦¹à¦¾à§Ÿà¦¤à¦¾', phone, url: null, source_url: 'https://example.test/source', last_verified_at: '2026-11-28T00:00:00Z' }] } }))
   await page.route('**/api/v1/admin/support/support-demo', async route => {
     expect(route.request().method()).toBe('PUT')
     const body = route.request().postDataJSON()
@@ -290,24 +290,31 @@ test('review queue loads the next API page and disables the final next control',
   await page.locator('.staff-panel button[type=submit], .staff-panel .form-submit').click()
   await expect(page.getByText('First page case')).toBeVisible()
   await expect(page.getByText('Flagged for administrator', { exact: false })).toBeVisible()
-  await expect(page.getByText('Overdue', { exact: false })).toBeVisible()
+  await expect(page.locator('.queue-list').getByText('Overdue', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: 'Next page' }).click()
   await expect(page.getByText('Last page case')).toBeVisible()
   await expect(page.getByText('First page case')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled()
   await page.getByRole('button', { name: 'Previous page' }).click()
-  await expect(page.getByText('First page case')).toBeVisible()
-  await expect(page.getByText('Filters apply only to reports on this page.', { exact: false })).toBeVisible()
+  await expect(page.getByText('Filters search every open report, not just this page.', { exact: false })).toBeVisible()
+  const seen: string[] = []
+  await page.unroute('**/api/v1/review/queue?*')
+  await page.route('**/api/v1/review/queue?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    seen.push(params.toString())
+    const filtered = params.get('severity') === 'Low' || params.get('q') || params.get('overdue')
+    return route.fulfill({ json: filtered ? { total: 1, items: [{ id: 'case-last', complaint_id: 'OBH-LAST', title: 'Last page case', severity: 'Low', status: 'Submitted', created_at: '2026-11-28T00:00:00Z' }] } : { total: 0, items: [] } })
+  })
   await page.locator('#review-filter-severity').selectOption('Low')
-  await expect(page.getByText('No reports on this page match these filters.')).toBeVisible()
-  await page.getByRole('button', { name: 'Next page' }).click()
   await expect(page.getByText('Last page case')).toBeVisible()
-  await page.locator('#review-filter-query').fill('OBH-FIRST')
-  await expect(page.getByText('No reports on this page match these filters.')).toBeVisible()
+  await page.locator('#review-filter-overdue').selectOption('true')
+  await page.locator('#review-filter-query').fill('OBH-LAST')
+  await expect.poll(() => seen.some(value => value.includes('severity=Low') && value.includes('overdue=true') && value.includes('q=OBH-LAST') && value.includes('offset=0'))).toBe(true)
   await page.getByRole('button', { name: 'Clear filters' }).click()
-  await expect(page.getByText('Last page case')).toBeVisible()
+  await expect(page.getByText('No reports are waiting now.', { exact: false })).toBeVisible()
+  await expect.poll(() => seen[seen.length - 1]).toBe('limit=20&offset=0')
   await page.locator('#review-filter-status').selectOption('Reviewed')
-  await expect(page.getByText('No reports on this page match these filters.')).toBeVisible()
+  await expect(page.getByText('No reports match these filters.')).toBeVisible()
 })
 
 test('review queue offers retry after an API failure', async ({ page }) => {
