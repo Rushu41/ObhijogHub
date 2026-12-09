@@ -16,6 +16,10 @@ the numbers in the sections below.
 
 **Not tested:** a real XposedOrNot API call (by design, per the task's "no real provider requests during ordinary CI tests" requirement), a real authorized domain-breach response (no such plan exists), and an actual scheduled/cron-triggered monitoring run (there is no scheduler; see [exposure-check.md](exposure-check.md)).
 
+## Merge with main (9 December 2026)
+
+`feature/exposure-check` was merged with the latest `main` (which already includes the response-clock/escalation and typography work from PR #6). The two branches had each added an independent Alembic migration from the same parent revision (`c3f1a7d9e2b4`), producing two heads (`a1b2c3d4e5f6` and `f72ab56e018c`); a new empty merge migration `6091d8d66e38` resolves them to a single head. One documentation merge conflict in `docs/release-checklist.md` was resolved by keeping both feature notes. After merging: 68 API tests passed (up from 66, reflecting other `main` additions), ruff clean, web typecheck passed, and `alembic upgrade head` applied cleanly on the local disposable PostgreSQL database through the new merge revision.
+
 
 ## Automated verification workflow (5 December 2026)
 
