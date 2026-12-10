@@ -264,6 +264,9 @@ class Evidence(Base):
     derivative_storage_key: Mapped[str | None] = mapped_column(String(80), unique=True)
     derivative_sha256: Mapped[str | None] = mapped_column(String(64))
     uploader_role: Mapped[str] = mapped_column(String(20), nullable=False)
+    witness_invite_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("witness_invites.id"), index=True
+    )
     source_url: Mapped[str | None] = mapped_column(String(2000))
     capture_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     local_sealed_at: Mapped[datetime] = mapped_column(

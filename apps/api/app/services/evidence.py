@@ -3,6 +3,7 @@
 import hashlib
 import os
 import secrets
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 
@@ -55,12 +56,17 @@ def normalise_media_type(media_type: str) -> str:
     return MEDIA_TYPE_ALIASES.get(base, base)
 
 
-def find_duplicate(db: Session, case: Case, content: bytes) -> Evidence | None:
+def find_duplicate(
+    db: Session, case: Case, content: bytes, witness_invite_id: str | None = None
+) -> Evidence | None:
     """Return already-sealed evidence with identical bytes so retried uploads are idempotent."""
     digest = hashlib.sha256(content).hexdigest()
-    return db.scalar(
-        select(Evidence).where(Evidence.case_id == case.id, Evidence.sha256 == digest).limit(1)
-    )
+    query = select(Evidence).where(Evidence.case_id == case.id, Evidence.sha256 == digest)
+    if witness_invite_id is not None:
+        query = query.where(Evidence.witness_invite_id == witness_invite_id)
+    else:
+        query = query.where(Evidence.witness_invite_id.is_(None))
+    return db.scalar(query.limit(1))
 
 
 def _storage_path(key: str) -> Path:
@@ -128,13 +134,25 @@ def seal(
     content: bytes,
     approved: bool,
     source_url: str | None = None,
+    *,
+    uploader_role: str = "victim",
+    witness_invite_id: str | None = None,
+    capture_time: datetime | None = None,
 ) -> Evidence:
     if settings().app_env != "development":
         raise ValueError(
             "Evidence upload is disabled until a malware scanner and private storage are configured"
         )
+    if uploader_role not in ("victim", "witness"):
+        raise ValueError("Invalid uploader role")
+    if uploader_role == "witness" and not witness_invite_id:
+        raise ValueError("Witness invitation is required for witness evidence")
     if not approved:
-        raise ValueError("Explicit victim approval is required before upload")
+        raise ValueError(
+            "Explicit witness approval is required before upload"
+            if uploader_role == "witness"
+            else "Explicit victim approval is required before upload"
+        )
     media_type = normalise_media_type(media_type)
     if media_type in SIGNATURES and len(content) > SIGNATURES[media_type][1]:
         raise EvidenceTooLarge(
@@ -171,14 +189,21 @@ def seal(
             storage_key=key,
             derivative_storage_key=derivative_key,
             derivative_sha256=hashlib.sha256(derivative).hexdigest() if derivative else None,
-            uploader_role="victim",
+            uploader_role=uploader_role,
+            witness_invite_id=witness_invite_id,
             source_url=source_url,
+            capture_time=capture_time,
             local_sealed_at=utcnow(),
             trusted_timestamp_reference=timestamp.reference,
         )
         db.add(row)
         db.flush()
-        append_audit(db, "evidence.sealed", row.id)
+        append_audit(
+            db,
+            "evidence.witness_sealed" if uploader_role == "witness" else "evidence.sealed",
+            row.id,
+            witness_invite_id if uploader_role == "witness" else None,
+        )
         db.commit()
         return row
     except Exception:

@@ -4,6 +4,7 @@ import type { Created, Case, Staff, Credentials } from './api'
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
 import { caseActions, citizenApi, onSessionExpired, post } from './api'
 import { safetySignals, copy, dateTime, eventText, exposureText, statusLabel, ui, type Lang } from './locales'
+import { studioText } from './captureStudioLocales'
 import CaseWorkspace from './CaseWorkspace'
 import SupportDirectory from './SupportDirectory'
 import CitizenAuth from './CitizenAuth'
@@ -18,8 +19,9 @@ const AdminWorkspace = lazy(() => import('./AdminWorkspace'))
 const HeroScene = lazy(() => import('./HeroScene'))
 const ExposureCheck = lazy(() => import('./ExposureCheck'))
 const CaptureImport = lazy(() => import('./CaptureImport'))
+const CaptureStudio = lazy(() => import('./CaptureStudio'))
 
-type View = 'home' | 'citizen' | 'onboarding' | 'report' | 'created' | 'track' | 'witness' | 'staff' | 'exposure' | 'capture'
+type View = 'home' | 'citizen' | 'onboarding' | 'report' | 'created' | 'track' | 'witness' | 'staff' | 'exposure' | 'capture' | 'capture-tool'
 
 function Shield() {
   return <div className="hero-scene"><div className="scene-fallback"><div className="scene-fallback-shield"><span>✓</span></div></div></div>
@@ -50,6 +52,8 @@ export default function App() {
     const route = window.location.hash.slice(1)
     if (route === 'report') return 'citizen'
     if (route === 'exposure') return 'citizen'
+    // Standalone web capture & PWA share target opens #capture-tool (optionally ?share=...).
+    if (route === 'capture-tool' || route.startsWith('capture-tool?')) return 'capture-tool'
     // The browser extension opens #capture=<one-time id> to hand over approved evidence.
     if (route.startsWith('capture')) return 'capture'
     return route === 'track' || route === 'witness' || route === 'staff' ? route : 'home'
@@ -60,6 +64,7 @@ export default function App() {
   const [created, setCreated] = useState<Created | null>(null)
   const [tracked, setTracked] = useState<Case | null>(null)
   const [credentials, setCredentials] = useState<Credentials | null>(null)
+  const [studioCredentials, setStudioCredentials] = useState<Credentials | null>(null)
   const [staff, setStaff] = useState<Staff | null>(null)
   const [citizen, setCitizen] = useState<CitizenSession | null>(null)
   const [savedPass, setSavedPass] = useState(false)
@@ -106,7 +111,7 @@ export default function App() {
 
 
   useEffect(() => {
-    const viewName = view === 'home' ? t.name : view === 'witness' ? (ui[lang].witnessTitle) : view === 'staff' ? t.staff : view === 'exposure' ? exposureText[lang].nav : view === 'track' ? t.track : t.report
+    const viewName = view === 'home' ? t.name : view === 'witness' ? (ui[lang].witnessTitle) : view === 'staff' ? t.staff : view === 'exposure' ? exposureText[lang].nav : view === 'capture-tool' ? studioText[lang].nav : view === 'track' ? t.track : t.report
     document.title = `${viewName} · ${t.name}`
     document.documentElement.lang = lang
   }, [lang, t, view])
@@ -144,6 +149,7 @@ export default function App() {
     setError('')
     setTracked(null)
     setCredentials(null)
+    if (next !== 'capture-tool') setStudioCredentials(null)
     if (view === 'created') setCreated(null)
     if (updateHistory) {
       const route = ['citizen', 'onboarding', 'created'].includes(next) ? (postLoginView === 'exposure' ? 'exposure' : 'report') : next
@@ -164,6 +170,7 @@ export default function App() {
       if (hash === 'main') return
       if (hash === 'report') { setPostLoginView(null); navigate(!citizen ? 'citizen' : citizen.onboarding_required ? 'onboarding' : 'report', false) }
       else if (hash === 'exposure') { setPostLoginView('exposure'); navigate(citizen ? 'exposure' : 'citizen', false); return }
+      else if (hash === 'capture-tool' || hash.startsWith('capture-tool?')) { navigate('capture-tool', false); return }
       else navigate(hash === 'track' || hash === 'staff' || hash === 'witness' ? hash : 'home', false)
     }
     window.addEventListener('popstate', followLocation)
@@ -278,6 +285,7 @@ export default function App() {
       <nav aria-label={ui[lang].mainNav}>
         <button disabled={busy} onClick={startReport} className={['citizen', 'onboarding', 'report'].includes(view) ? 'active' : ''}>{t.report}</button>
         <button disabled={busy} onClick={() => navigate('track')} className={view === 'track' ? 'active' : ''}>{t.track}</button>
+        <button disabled={busy} onClick={() => navigate('capture-tool')} className={view === 'capture-tool' ? 'active' : ''}>{studioText[lang].nav}</button>
         <button disabled={busy} onClick={() => navigate('witness')} className={view === 'witness' ? 'active' : ''}>{ui[lang].witness}</button>
         <button disabled={busy} onClick={goExposureCheck} className={view === 'exposure' ? 'active' : ''}>{exposureText[lang].nav}</button>
         <button disabled={busy} onClick={() => navigate('staff')} className={view === 'staff' ? 'active' : ''}>{t.staff}</button>
@@ -323,6 +331,8 @@ export default function App() {
       {view === 'witness' && <WitnessPortal lang={lang} />}
 
       {view === 'capture' && <Suspense fallback={<p role="status">{ui[lang].loading}</p>}><CaptureImport lang={lang} /></Suspense>}
+
+      {view === 'capture-tool' && <Suspense fallback={<p role="status">{ui[lang].loading}</p>}><CaptureStudio lang={lang} defaultCredentials={studioCredentials} /></Suspense>}
 
       {view === 'exposure' && citizen && <Suspense fallback={<p role="status">{ui[lang].loading}</p>}>
         <ExposureCheck lang={lang} token={citizen.token} accountEmail={citizen.email} />
@@ -373,7 +383,7 @@ export default function App() {
           <dl><div><dt>{t.severity}</dt><dd>{statusLabel(tracked.severity, lang)}</dd></div><div><dt>{t.privacy}</dt><dd>{tracked.privacy_level}</dd></div></dl>
           <p>{tracked.description}</p><h3>{t.timeline}</h3>
           <ol className="timeline">{tracked.events.map((event, i) => <li key={`${event.at}-${i}`}><strong>{statusLabel(event.status, lang)}</strong><time>{dateTime(event.at, lang)}</time><p>{eventText(event.reason, lang)}</p></li>)}</ol>
-          {credentials && <CaseWorkspace key={credentials.complaint_id} lang={lang} credentials={credentials} privacyLevel={tracked.privacy_level} assignedOfficerId={tracked.assigned_officer_id} severity={statusLabel(tracked.severity, lang)} status={statusLabel(tracked.status, lang)} onCaseChanged={refreshTracked} citizenToken={citizen?.token || null} />}
+          {credentials && <CaseWorkspace key={credentials.complaint_id} lang={lang} credentials={credentials} privacyLevel={tracked.privacy_level} assignedOfficerId={tracked.assigned_officer_id} severity={statusLabel(tracked.severity, lang)} status={statusLabel(tracked.status, lang)} onCaseChanged={refreshTracked} citizenToken={citizen?.token || null} onOpenCaptureStudio={() => { setStudioCredentials(credentials); navigate('capture-tool') }} />}
         </div>}
       </section>}
 

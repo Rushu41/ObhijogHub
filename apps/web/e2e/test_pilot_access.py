@@ -157,6 +157,7 @@ def test_assigned_officer_evidence_access_and_integrity(pilot):
             "id": evidence_id,
             "filename": "capture.png",
             "sha256": evidence.sha256,
+            "uploader_role": "victim",
             "derivative_available": True,
             "forensics_available": True,
         }

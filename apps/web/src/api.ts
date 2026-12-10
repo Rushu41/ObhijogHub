@@ -22,10 +22,19 @@ export type Extraction = {
   warning: string
 }
 export type Entry = { code: string; name_en: string; name_bn: string; phone: string | null; url: string | null; source_url: string; last_verified_at: string }
-export type Invite = { status: string; complaint_id: string; case_title: string; expires_at: string }
+export type WitnessEvidence = {
+  evidence_id: string; filename: string; media_type: string; size: number; sha256: string
+  uploader_role: string; local_sealed_at: string; timestamp_status: string; integrity_failed: boolean
+}
+export type Invite = {
+  status: string; complaint_id: string; case_title: string
+  case_status: string | null; case_updated_at: string | null
+  expires_at: string; submitted_at: string | null
+  can_upload_evidence: boolean; evidence: WitnessEvidence[]; guidance?: string
+}
 export type Message = { id: string; sender_role: string; body: string; at: string }
 export type Evidence = { evidence_id: string; filename: string; sha256: string; size: number; timestamp_status: string; integrity_failed: boolean
-  forensics_available?: boolean; sanitised_copy_available?: boolean }
+  uploader_role?: string; forensics_available?: boolean; sanitised_copy_available?: boolean }
 export type Draft = { version: number; text_bn: string; text_en: string; approved: boolean; disclaimer: string }
 export type Consent = { id: string; recipient_staff_id: string; fields: string; purpose: string; revoked: boolean }
 export type Witness = { id: string; status: string; label: string | null; relationship: string | null; expires_at: string; created_at: string; submitted_at: string | null }
@@ -177,6 +186,7 @@ export const publicApi = {
   invitation: (token: string) => post<Invite>('/witness/invitation', { token }),
   statement: (body: { token: string; statement: string; contact: string; contact_consent: boolean; truth_attested: boolean }) =>
     post('/witness/statement', body),
+  witnessEvidence: (data: FormData) => post<WitnessEvidence & { duplicate: boolean }>('/witness/evidence', data),
 }
 
 export type ExposureBreach = {

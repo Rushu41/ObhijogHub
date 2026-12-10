@@ -101,7 +101,7 @@ def build_report_pack(db: Session, case: Case) -> bytes:
         line("No sealed evidence files.", "PackSmall")
     for item in evidence:
         line(
-            f"{item.id} | {item.original_filename} | {item.media_type} | {item.size} bytes",
+            f"{item.id} | {item.original_filename} | {item.media_type} | {item.size} bytes | uploader: {item.uploader_role}",
             "PackSmall",
         )
         line(f"SHA-256: {item.sha256}", "PackSmall")
