@@ -20,6 +20,7 @@ const HeroScene = lazy(() => import('./HeroScene'))
 const ExposureCheck = lazy(() => import('./ExposureCheck'))
 const CaptureImport = lazy(() => import('./CaptureImport'))
 const CaptureStudio = lazy(() => import('./CaptureStudio'))
+const AssistantChat = lazy(() => import('./AssistantChat'))
 
 type View = 'home' | 'citizen' | 'onboarding' | 'report' | 'created' | 'track' | 'witness' | 'staff' | 'exposure' | 'capture' | 'capture-tool'
 
@@ -402,5 +403,6 @@ export default function App() {
 
     <aside className="help" aria-label={t.help}><div><span className="help-icon">✳</span><div><strong>{t.help}</strong><p>{t.emergency}</p><small>{t.helpNote} <a href="https://telecom-police.portal.gov.bd/pages/static-pages/695e3b0cc4774958d7b72321" target="_blank" rel="noreferrer">{t.source999}</a> · <a href="https://dwa.gov.bd/pages/static-pages/6922df3b933eb65569e20bc3" target="_blank" rel="noreferrer">{t.source109}</a></small></div></div></aside>
     <footer><p>{t.notLegal}</p><span>OBHIJUGHUB · 2026</span></footer>
+    {view !== 'staff' && <Suspense fallback={null}><AssistantChat lang={lang} /></Suspense>}
   </div>
 }
