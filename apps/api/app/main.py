@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.admin import router as admin_router
+from app.api.routes.assistant import router as assistant_router
 from app.api.routes.cases import router as cases_router
 from app.api.routes.citizens import router as citizens_router
 from app.api.routes.evidence import router as evidence_router
@@ -30,6 +31,7 @@ app.include_router(admin_router, prefix="/api/v1")
 app.include_router(police_router, prefix="/api/v1")
 app.include_router(support_router, prefix="/api/v1")
 app.include_router(exposure_router, prefix="/api/v1")
+app.include_router(assistant_router, prefix="/api/v1")
 
 
 @app.get("/api/v1/health")
