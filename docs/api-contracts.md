@@ -5,6 +5,7 @@ OpenAPI at `/docs` is the executable schema. All endpoints use `/api/v1` and JSO
 | Endpoint | Access | Purpose |
 |---|---|---|
 | `GET /health` | Public | Liveness only |
+| `GET /support/legal-references` | Public | Current official Bangladesh source links and bilingual titles by abuse category. The web capture review matches references locally. |
 | `POST /citizens/register` / `login` / `logout` | Public / citizen bearer | Citizen account and revocable one-hour session |
 | `POST /citizens/onboarding/nid/extract` | Citizen bearer | Encrypt NID document and return a local-OCR candidate |
 | `POST /citizens/onboarding/complete` | Citizen bearer | Confirm unique NID and encrypted profile fields |

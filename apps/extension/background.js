@@ -2,10 +2,12 @@
 // (the popup) or from the review page the user is working in. It never reads tabs in the
 // background and has no host permissions.
 import { readVisiblePage } from './lib/page-reader.js'
+import { selectRegion } from './lib/select-region.js'
 import { checkClaim, normaliseTarget, sha256Hex, TRANSFER_ID, TRANSFER_TTL_MS } from './lib/evidence.js'
 
 const session = chrome.storage.session
 const EXTENSION_ORIGIN = new URL(chrome.runtime.getURL('/')).origin
+const capturingTabs = new Set()
 
 function randomId() {
   const bytes = crypto.getRandomValues(new Uint8Array(32))
@@ -19,6 +21,28 @@ function base64ToBytes(value) {
   return bytes
 }
 
+async function cropScreenshot(dataUrl, region, type = 'image/png') {
+  const image = await createImageBitmap(new Blob([base64ToBytes(dataUrl.split(',')[1])], { type: 'image/png' }))
+  try {
+    const x = Math.ceil(region.left * image.width)
+    const y = Math.ceil(region.top * image.height)
+    const width = Math.floor(region.right * image.width) - x
+    const height = Math.floor(region.bottom * image.height) - y
+    if (width <= 0 || height <= 0) throw new Error('empty_capture_area')
+    const canvas = new OffscreenCanvas(width, height)
+    canvas.getContext('2d').drawImage(image, x, y, width, height, 0, 0, width, height)
+    const blob = await canvas.convertToBlob({ type, quality: 0.92 })
+    const bytes = new Uint8Array(await blob.arrayBuffer())
+    let binary = ''
+    for (let offset = 0; offset < bytes.length; offset += 0x4000) {
+      binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x4000))
+    }
+    return 'data:' + blob.type + ';base64,' + btoa(binary)
+  } finally {
+    image.close()
+  }
+}
+
 async function removeExpired() {
   const all = await session.get(null)
   const now = Date.now()
@@ -28,51 +52,88 @@ async function removeExpired() {
 
 // Called only after the user clicks the toolbar button (or its keyboard shortcut),
 // which is what grants activeTab for this one tab.
-export async function captureTab(tabId) {
+export async function captureTab(tabId, area) {
   const tab = await chrome.tabs.get(tabId)
-  let screenshot = null
-  // The browser sometimes cannot read the frame back while it is still painting; try again shortly.
-  for (let attempt = 1; !screenshot; attempt++) {
-    try {
-      screenshot = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' })
-    } catch (error) {
-      if (attempt >= 3 || !/readback|busy|exceeds/i.test(String(error?.message))) throw error
-      await new Promise(resolve => setTimeout(resolve, 400 * attempt))
+  if (capturingTabs.has(tabId)) throw new Error('capture_in_progress')
+  capturingTabs.add(tabId)
+  let changed = false
+  const onActivated = info => { if (info.windowId === tab.windowId && info.tabId !== tabId) changed = true }
+  const onUpdated = (id, update) => { if (id === tabId && (update.url || update.status === 'loading')) changed = true }
+  async function checkTab() {
+    const [active] = await chrome.tabs.query({ active: true, windowId: tab.windowId })
+    if (changed || active?.id !== tabId || active.url !== tab.url) throw new Error('active_tab_changed')
+  }
+  chrome.tabs.onActivated.addListener(onActivated)
+  chrome.tabs.onUpdated.addListener(onUpdated)
+  try {
+    await checkTab()
+    let region = null
+    if (area) {
+      const [result] = await chrome.scripting.executeScript({
+        target: { tabId }, func: selectRegion, args: [area.instructions, area.cancelLabel],
+      })
+      if (!result?.result) return { ok: true, canceled: true }
+      region = result.result
     }
-  }
-  let page = null
-  let readError = null
-  try {
-    const [result] = await chrome.scripting.executeScript({ target: { tabId }, func: readVisiblePage })
-    page = result?.result || null
-  } catch (error) {
-    // Browser pages, the Web Store and some viewers cannot be read; the review page falls back to OCR.
-    readError = String(error?.message || error).slice(0, 200)
-  }
-  const id = randomId()
-  const record = {
-    id,
-    captured_at: new Date().toISOString(),
-    url: page?.url || tab.url || '',
-    title: page?.title || tab.title || '',
-    page,
-    read_error: readError,
-    screenshot,
-  }
-  try {
-    await session.set({ ['capture:' + id]: record })
-  } catch {
-    // Session storage holds 10 MB. Very large screens can exceed it as PNG, so keep a high-quality JPEG instead.
+    let screenshot = null
+    // Chrome sometimes cannot read the frame while it is still painting.
+    for (let attempt = 1; !screenshot; attempt++) {
+      await checkTab()
+      try {
+        screenshot = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' })
+      } catch (error) {
+        if (attempt >= 3 || !/readback|busy|exceeds/i.test(String(error?.message))) throw error
+        await new Promise(resolve => setTimeout(resolve, 400 * attempt))
+      }
+    }
+    const capturedAt = new Date().toISOString()
+    await checkTab()
+    let page = null
+    let readError = null
+    if (!region) {
+      try {
+        const [result] = await chrome.scripting.executeScript({ target: { tabId }, func: readVisiblePage })
+        page = result?.result || null
+      } catch (error) {
+        readError = String(error?.message || error).slice(0, 200)
+      }
+    }
+    // For area capture, the review uses OCR on the selected pixels only.
+    const id = randomId()
+    const record = {
+      id,
+      captured_at: capturedAt,
+      url: page?.url || tab.url || '',
+      title: page?.title || tab.title || '',
+      page,
+      read_error: readError,
+      cropped: Boolean(region),
+      screenshot: region ? await cropScreenshot(screenshot, region) : screenshot,
+    }
+    const key = 'capture:' + id
+    await checkTab()
     try {
-      record.screenshot = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 92 })
-      await session.set({ ['capture:' + id]: record })
+      await session.set({ [key]: record })
     } catch {
-      throw new Error('capture_too_large')
+      // Keep the existing JPEG fallback for large images, without expanding a chosen area.
+      record.screenshot = region
+        ? await cropScreenshot(screenshot, region, 'image/jpeg')
+        : await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 92 })
+      await checkTab()
+      try {
+        await session.set({ [key]: record })
+      } catch {
+        throw new Error('capture_too_large')
+      }
     }
+    const review = await chrome.tabs.create({ url: chrome.runtime.getURL('review.html#' + id), windowId: tab.windowId, index: tab.index + 1 })
+    await session.set({ ['review-tab:' + review.id]: id })
+    return { ok: true, id }
+  } finally {
+    capturingTabs.delete(tabId)
+    chrome.tabs.onActivated.removeListener(onActivated)
+    chrome.tabs.onUpdated.removeListener(onUpdated)
   }
-  const review = await chrome.tabs.create({ url: chrome.runtime.getURL('review.html#' + id), index: tab.index + 1 })
-  await session.set({ ['review-tab:' + review.id]: id })
-  return { ok: true, id }
 }
 // Lets the automated browser test start a capture without clicking the toolbar, which
 // automation cannot do. It grants nothing: the call still needs activeTab for that tab.
@@ -100,7 +161,7 @@ async function createTransfer({ png_base64, sha256, target }) {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id || !String(sender.url || '').startsWith(EXTENSION_ORIGIN)) return false
-  const run = message?.type === 'capture' ? captureTab(message.tabId)
+  const run = message?.type === 'capture' ? captureTab(message.tabId, message.area)
     : message?.type === 'handoff' ? createTransfer(message)
     : null
   if (!run) return false

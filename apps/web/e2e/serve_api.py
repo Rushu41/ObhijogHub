@@ -48,6 +48,7 @@ def main(directory: Path) -> None:
 
     Base.metadata.create_all(engine)
     runpy.run_path(str(ROOT / "scripts" / "seed_demo_data.py"), run_name="__main__")
+    runpy.run_path(str(ROOT / "scripts" / "seed_demo_legal_rules.py"), run_name="__main__")
     fixture_path = Path(tempfile.gettempdir()) / "obhijoghub-e2e-staff-8019.json"
     fixture_path.unlink(missing_ok=True)
     with SessionLocal() as db:

@@ -129,7 +129,7 @@ export function createDetector(lexicon, textModel = null) {
     const results = messages.map(message => ({ id: message.id, ...analyseText(message.text) }))
     const byId = new Map(results.map(r => [r.id, r]))
     const authorOf = new Map(messages.map(m => [m.id, (m.author || '').trim().toLowerCase()]))
-    const sameAuthor = (a, b) => !authorOf.get(a) || !authorOf.get(b) || authorOf.get(a) === authorOf.get(b)
+    const sameAuthor = (a, b) => Boolean(authorOf.get(a) && authorOf.get(a) === authorOf.get(b))
     const withFlag = name => results.filter(r => r.flags[name])
     const pair = (first, second, label, sameMessage, sameSender, otherSender) => {
       for (const a of first) for (const b of second) {

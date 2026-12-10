@@ -47,7 +47,7 @@ const announce = text => { $('canvas-status').textContent = text }
 // ----- messages and detection -------------------------------------------------------
 
 function newMessage(fields) {
-  return { id: 'm' + nextId++, text: '', author: null, profile: null, rect: null, nameRect: null, pictures: [], source: 'page', ocrConfidence: null,
+  return { id: 'm' + nextId++, text: '', author: null, rect: null, nameRect: null, pictures: [], source: 'page', ocrConfidence: null,
     suggested: [], removed: new Set(), added: [], status: 'other', included: false, manual: false, dismissed: false, edited: false, ...fields }
 }
 
@@ -124,7 +124,6 @@ function labelList(m) {
 function messageCard(m) {
   const level = levelOf(m)
   const textId = `text-${m.id}`
-  const linkId = `link-${m.id}`
   const addId = `add-${m.id}`
   const cues = [...new Set(m.suggested.filter(l => !m.removed.has(l.label)).flatMap(l => l.cues).filter(Boolean))]
   const select = el('select', { id: addId, class: 'add-label' }, [
@@ -148,9 +147,6 @@ function messageCard(m) {
     clearTimeout(timer)
     timer = setTimeout(() => { analyse(); refreshCard(m); renderContext() }, 400)
   })
-  const link = el('input', { id: linkId, type: 'url', spellcheck: 'false' })
-  link.value = m.profile || ''
-  link.addEventListener('input', () => { m.profile = link.value.trim() || null; changed() })
   const include = el('input', { type: 'checkbox', class: 'include' })
   include.checked = m.included
   include.addEventListener('change', () => { m.included = include.checked; changed(); draw(); renderContext(); renderBystanders() })
@@ -165,8 +161,6 @@ function messageCard(m) {
     el('div', { class: 'label-area' }, [labelList(m), cues.length ? el('p', { class: 'hint why', text: t('why', { cues: cues.slice(0, 4).map(c => `“${c}”`).join(', ') }) }) : null]),
     el('label', { for: addId, text: t('addLabel') }),
     select,
-    el('label', { for: linkId, text: t('profileLink') }),
-    link,
     el('label', { class: 'check' }, [include, el('span', { text: t('include') })]),
     el('div', { class: 'actions' }, [
       m.rect ? el('button', { type: 'button', text: t('showOnPicture'), onclick: () => { state.highlight = m.id; draw(); canvas.scrollIntoView({ block: 'center', behavior: 'smooth' }) } }) : null,
@@ -590,7 +584,6 @@ function changed() {
 }
 
 const hiddenIndex = m => (state.hideOthers && m.author ? bystanders().indexOf(m.author) + 1 : 0) || null
-const validLink = value => { try { const u = new URL(value); return /^https?:$/.test(u.protocol) ? u.href : null } catch { return null } }
 
 function buildMetadata() {
   const order = state.messages.map(m => m.id)
@@ -602,12 +595,12 @@ function buildMetadata() {
     page_url: state.record.url,
     page_title: state.record.title,
     captured_at: state.record.captured_at,
+    capture_mode: state.record.cropped ? 'area' : 'tab',
     text_source: state.textSource,
     messages: included.map(m => ({
       position: position(m.id),
       text: hideNames(m.text),
       sender: m.author,
-      profile_link: m.profile ? validLink(m.profile) : null,
       source: m.source,
       ocr_confidence: m.ocrConfidence,
       edited_by_victim: m.edited,
@@ -709,7 +702,14 @@ $('lang').addEventListener('click', async () => {
 
 async function start() {
   // The trained classifier is optional: without it the word lists still cover every type.
-  const [lexicon, labels, , textModel] = await Promise.all([fetchJson('data/lexicon.json'), fetchJson('data/labels.json'), loadStrings(), loadTextModel().catch(() => null)])
+  const [lexicon, labels, , textModel, installation] = await Promise.all([
+    fetchJson('data/lexicon.json'), fetchJson('data/labels.json'), loadStrings(),
+    loadTextModel().catch(() => null), chrome.management.getSelf().catch(() => null),
+  ])
+  if (installation?.installType === 'development') {
+    document.querySelector('input[name="target"][value="local"]').checked = true
+    $('local-row').hidden = false
+  }
   state.detector = createDetector(lexicon, textModel)
   state.lexiconVersion = state.detector.version
   if (state.detector.usesModel) document.querySelector('[data-i18n="aiNote"]')?.setAttribute('data-i18n', 'aiNoteModel')
@@ -740,7 +740,6 @@ async function start() {
       state.messages.push(newMessage({
         text: block.text,
         author: block.author,
-        profile: block.profile,
         rect: scaled(block.rect),
         nameRect: scaled(block.nameRect),
         pictures: (block.pictures || []).map(scaled),
@@ -754,7 +753,7 @@ async function start() {
     $('ocr-more').hidden = false
   } else {
     // Automatic fallback when the page text cannot be read (canvas apps, images, blocked pages).
-    setStatus('statusOcr')
+    setStatus(record.cropped ? 'statusAreaOcr' : 'statusOcr')
     try {
       state.messages.push(...await ocrMessages())
       state.textSource = state.messages.length ? 'ocr' : 'none'
