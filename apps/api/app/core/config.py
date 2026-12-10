@@ -38,6 +38,15 @@ class Settings(BaseSettings):
     xon_continuous_monitoring_enabled: bool = False
     xon_domain_api_key: str = ""
     xon_platform_api_key: str = ""
+    # Optional help chatbot. Providers are tried in this order; one without a key is skipped.
+    # With no key at all the assistant gives written answers only. See docs/chatbot.md.
+    chat_providers: str = "groq,gemini"
+    chat_groq_api_key: str = ""
+    chat_groq_model: str = ""
+    chat_gemini_api_key: str = ""
+    chat_gemini_model: str = ""
+    chat_per_minute_limit: int = 20
+    chat_daily_limit: int = 500
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[4] / ".env", extra="ignore"
     )
