@@ -11,9 +11,10 @@ export const CAPTURE_KEYWORD = 'ObhijogHub-Capture'
 const TRANSFER_ID = /^[A-Za-z0-9_-]{43}$/
 
 export type CaptureLabel = { label: string; confidence: number | null; level: 'likely' | 'possible' | null; by: 'device' | 'victim' }
-export type CaptureMessage = { position: number; text: string; sender: string | null; sender_hidden?: number | null; profile_link?: string | null; source: string; labels?: CaptureLabel[] }
+export type CaptureMessage = { position: number; text: string; sender: string | null; sender_hidden?: number | null; source: string; labels?: CaptureLabel[] }
 export type CaptureDetails = {
   schema: string; page_url: string; page_title: string; captured_at: string; text_source: string
+  capture_mode?: 'area' | 'tab'
   messages: CaptureMessage[]; context: CaptureMessage[]; blurred_areas: number; bystanders_hidden?: number; bystander_areas_blurred?: number
   detector: { name: string; version: string; note: string }; ocr: string | null; extension_version: string
 }

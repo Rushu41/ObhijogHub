@@ -40,6 +40,12 @@ const FIXTURES: Record<string, string> = {
     ['sumaiya.k', 'Sumaiya K', 'ধন্যবাদ, ভালো থেকো'],
     ['rafi.i', 'Rafi Islam', 'See you at the library'],
   ]),
+  '/area': '<!doctype html><html><head><meta charset="utf-8"><title>Fictional incident</title></head>'
+    + '<body style="background:#700;color:#fff;font:28px Arial">OUTSIDE CROP HEADER'
+    + '<main id="keep" style="position:absolute;top:120px;left:100px;width:900px;height:180px;'
+    + 'box-sizing:border-box;padding:24px;background:#fff;color:#111">'
+    + '<div>Send me Tk 5,000 by tonight or I&#39;ll share your private picture.</div>'
+    + '<div style="margin-top:32px">Please stop messaging me.</div></main></body></html>',
   // Text exists only as pixels, as in canvas-based apps or screenshots posted as images.
   '/canvas': `<!doctype html><html><head><meta charset="utf-8"><title>Fictional image post</title><style>body{margin:0;padding:20px;background:#fff}</style></head><body><canvas id="c" width="1100" height="330"></canvas><script>
 const c = document.getElementById('c').getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 1100, 330); c.fillStyle = '#111';
@@ -108,18 +114,26 @@ test.afterAll(async () => {
   for (const dir of [extensionDir, profileDir]) if (dir) rmSync(dir, { recursive: true, force: true })
 })
 
+function captureActive(area?: { instructions: string; cancelLabel: string }) {
+  // The same function the popup calls after the user's click.
+  return worker.evaluate(async ({ url, area }) => {
+    const g = globalThis as unknown as {
+      chrome: { tabs: { query: (q: object) => Promise<{ id: number }[]> } };
+      captureTab: (id: number, area?: { instructions: string; cancelLabel: string }) =>
+        Promise<{ ok: boolean; canceled?: boolean; id?: string }>;
+    }
+    const [tab] = await g.chrome.tabs.query({ active: true, currentWindow: true, url: url + '/*' })
+    return g.captureTab(tab.id, area)
+  }, { url: SITE, area })
+}
+
 async function capture(path: string, prepare?: (page: Page) => Promise<void>) {
   const page = await context.newPage()
   await page.goto(SITE + path)
   if (prepare) await prepare(page)
   await page.bringToFront()
   const opened = context.waitForEvent('page', p => p.url().startsWith(`chrome-extension://${EXTENSION_ID}/review.html`))
-  // The same function the popup calls after the user's click.
-  await worker.evaluate(async url => {
-    const g = globalThis as unknown as { chrome: { tabs: { query: (q: object) => Promise<{ id: number }[]> } }; captureTab: (id: number) => Promise<unknown> }
-    const [tab] = await g.chrome.tabs.query({ url: url + '/*' })
-    return g.captureTab(tab.id)
-  }, SITE)
+  await captureActive()
   const review = await opened
   await review.waitForLoadState('domcontentloaded')
   return { page, review }
@@ -150,7 +164,7 @@ test('captures a chat, suggests abuse, blurs, and hands only approved evidence t
   await expect(threat.locator('textarea')).toHaveValue('রাস্তায় পেলে তোকে মেরে ফেলব')
   await expect(threat.locator('.badge')).toHaveText('Likely abuse')
   await expect(threat.locator('strong').first()).toHaveText('Fictional Abuser')
-  await expect(threat.locator('input[type=url]')).toHaveValue(`${SITE}/people/fictional.abuser`)
+  await expect(threat.locator('input[type=url]')).toHaveCount(0)
   await expect(review.locator('article.msg').filter({ has: review.locator('.chip', { hasText: 'Sextortion' }) })).toHaveCount(2)
   await expect(review.locator('article.msg').filter({ has: review.locator('.chip', { hasText: 'Doxxing' }) })).toHaveCount(1)
   await expect(card('কাল ক্লাসে দেখা হবে')).toHaveCount(0)
@@ -213,7 +227,8 @@ test('captures a chat, suggests abuse, blurs, and hands only approved evidence t
   await expect(review.locator('#package-hash')).toHaveText(/^[0-9a-f]{64}$/)
   const approvedHash = (await review.locator('#package-hash').textContent())!.trim()
   await review.locator('#approve').check()
-  await review.locator('input[name=target][value=local]').check()
+  await expect(review.locator('input[name=target][value=local]')).toBeChecked()
+  await expect(review.locator('#local-url')).toHaveValue('http://localhost:5173')
   await review.locator('#local-url').fill(WEB)
 
   // Until the victim sends, nothing has left the device.
@@ -228,12 +243,21 @@ test('captures a chat, suggests abuse, blurs, and hands only approved evidence t
   await expect(web.getByTestId('capture-hash')).toHaveText(approvedHash)
   expect(web.url()).toBe(`${WEB}/#capture`)
   await expect(web.locator('.capture-messages').first()).toContainText('রাস্তায় পেলে তোকে মেরে ফেলব')
-  await expect(web.locator('.capture-messages').first()).toContainText(`${SITE}/people/fictional.abuser`)
+  await expect(web.locator('.capture-messages').first()).not.toContainText('/people/fictional.abuser')
+  const metadata = await web.locator('img.capture-preview').evaluate(async image =>
+    new TextDecoder().decode(await (await fetch((image as HTMLImageElement).src)).arrayBuffer()))
+  expect(metadata).not.toContain('"profile_link"')
+  await expect(web.getByRole('link', { name: /Section 503|ধারা ৫০৩/ })).toHaveAttribute(
+    'href', 'https://bdlaws.minlaw.gov.bd/act-11/section-3564.html',
+  )
   // Bystanders' names never reach the web app.
   await expect(web.locator('.capture-import')).toContainText(/(লুকানো ব্যক্তি|Hidden person) #1/)
   for (const name of ['Nadia Rahman', 'Tanvir Ahmed', 'Sumaiya K', 'Rafi Islam', 'Mitu Das']) await expect(web.locator('body')).not.toContainText(name)
-  // Opening the web app sends nothing to the API; only the victim's second approval uploads.
-  expect(requests.filter(r => r.at >= sentAt && r.url.startsWith(API))).toEqual([])
+  // The web page requests the public catalog without any case or capture data.
+  const catalog = requests.filter(r => r.at >= sentAt && r.url.startsWith(API))
+  expect(catalog.map(r => ({ method: r.method, url: r.url }))).toEqual([
+    { method: 'GET', url: API + '/api/v1/support/legal-references' },
+  ])
 
   await web.locator('#capture-complaint').fill('OBH-EXTENSION-DEMO')
   await web.locator('#capture-passphrase').fill('six fictional words for extension tests')
@@ -242,7 +266,9 @@ test('captures a chat, suggests abuse, blurs, and hands only approved evidence t
   await expect(web.getByTestId('sealed-hash')).toHaveText(approvedHash)
   if (process.env.E2E_SCREENSHOTS) await web.screenshot({ path: join(process.env.E2E_SCREENSHOTS, 'web-sealed.png'), fullPage: true })
   const toApi = requests.filter(r => r.at >= sentAt && r.url.startsWith(API) && r.method !== 'OPTIONS')
-  expect(toApi.map(r => `${r.method} ${new URL(r.url).pathname}`)).toEqual(['POST /api/v1/evidence/upload'])
+  expect(toApi.map(r => `${r.method} ${new URL(r.url).pathname}`)).toEqual([
+    'GET /api/v1/support/legal-references', 'POST /api/v1/evidence/upload',
+  ])
 
   // The transfer can be claimed only once, and a page the extension did not open cannot ask at all.
   const again = await web.evaluate(([id, ext]) => new Promise(resolve => {
@@ -251,6 +277,71 @@ test('captures a chat, suggests abuse, blurs, and hands only approved evidence t
   }), [transferId, EXTENSION_ID])
   expect(again).toEqual({ ok: false, error: 'not_found' })
   expect(await page.evaluate(() => typeof (globalThis as unknown as { chrome?: { runtime?: { sendMessage?: unknown } } }).chrome?.runtime?.sendMessage)).toBe('undefined')
+  await page.close(); await review.close(); await web.close()
+})
+
+test('selects an area on the page, runs OCR and shows the matching Bangladesh reference', async () => {
+  const started = Date.now()
+  const page = await context.newPage()
+  await page.goto(SITE + '/area')
+  await page.bringToFront()
+  const area = { instructions: 'Select an area of the page', cancelLabel: 'Cancel' }
+  const overlay = page.getByRole('dialog', { name: area.instructions })
+  const canceled = captureActive(area)
+  await expect(overlay).toBeVisible()
+  await expect(captureActive(area)).rejects.toThrow('capture_in_progress')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Enter')
+  await expect(overlay).toBeVisible()
+  await page.keyboard.press('Escape')
+  expect(await canceled).toEqual({ ok: true, canceled: true })
+  await expect(overlay).toHaveCount(0)
+
+  const rectangle = await page.locator('#keep').boundingBox()
+  if (!rectangle) throw new Error('Expected the fictional incident area')
+  const opened = context.waitForEvent('page', p => p.url().startsWith('chrome-extension://' + EXTENSION_ID + '/review.html#'))
+  const captured = captureActive(area)
+  await expect(overlay).toBeVisible()
+  await expect(overlay).toHaveCSS('cursor', 'crosshair')
+  await page.mouse.move(rectangle.x, rectangle.y)
+  await page.mouse.down()
+  await page.mouse.move(rectangle.x + rectangle.width, rectangle.y + rectangle.height, { steps: 6 })
+  await page.mouse.up()
+  expect(await captured).toMatchObject({ ok: true })
+  await expect(overlay).toHaveCount(0)
+
+  const review = await opened
+  await expect(review.locator('body')).toHaveAttribute('data-results-ms', /\d+/)
+  if (await review.locator('html').getAttribute('lang') === 'bn') await review.locator('#lang').click()
+  await expect(review.locator('#fact-source')).toHaveText('Read from the picture (OCR, on this computer)', { timeout: 60_000 })
+  const flagged = review.locator('article.msg').filter({ has: review.locator('.chip', { hasText: 'Sextortion' }) })
+  await expect(flagged.first()).toBeVisible()
+  const text = await flagged.first().locator('textarea').inputValue()
+  expect(text).toMatch(/Tk 5,000/i)
+  expect(text).toMatch(/private picture/i)
+  await expect(review.locator('body')).not.toContainText('OUTSIDE CROP HEADER')
+  const image = await review.locator('#canvas').evaluate((canvas: HTMLCanvasElement) => ({
+    width: canvas.width,
+    height: canvas.height,
+    pixel: [...canvas.getContext('2d')!.getImageData(2, 2, 1, 1).data],
+  }))
+  expect(image).toEqual({ width: 900, height: 180, pixel: [255, 255, 255, 255] })
+  await flagged.first().locator('input.include').check()
+  await review.locator('#prepare').click()
+  await expect(review.locator('#package')).toBeVisible()
+  await review.locator('#approve').check()
+  await review.locator('input[name=target][value=local]').check()
+  await review.locator('#local-url').fill(WEB)
+  expect(leftDevice(started)).toEqual([])
+  const openedWeb = context.waitForEvent('page', p => p.url().startsWith(WEB))
+  await review.locator('#send').click()
+  const web = await openedWeb
+  await expect(web.getByRole('heading', { name: /Selected area screenshot|বেছে নেওয়া অংশের স্ক্রিনশট/ })).toBeVisible()
+  await expect(web.getByRole('link', { name: /Section 25|ধারা ২৫/ })).toHaveAttribute(
+    'href', 'https://bdlaws.minlaw.gov.bd/act-print-1710/section-print-57966.html',
+  )
+  await expect(web.locator('.capture-messages').first()).toContainText(/private picture/i)
+  await expect(web.locator('body')).not.toContainText('OUTSIDE CROP HEADER')
   await page.close(); await review.close(); await web.close()
 })
 

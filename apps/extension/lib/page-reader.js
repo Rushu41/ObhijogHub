@@ -93,7 +93,6 @@ export function readVisiblePage() {
     blocks.push({
       text: body,
       author,
-      profile: link ? link.href : null,
       rect: { x: left, y: top, w: right - left, h: bottom - top },
       nameRect: link ? clip(link.getBoundingClientRect()) : null,
       pictures,
@@ -104,7 +103,7 @@ export function readVisiblePage() {
   blocks.sort((a, b) => (Math.abs(a.rect.y - b.rect.y) < 4 ? a.rect.x - b.rect.x : a.rect.y - b.rect.y))
   if (selectedText && !blocks.some(b => b.selected)) {
     const r = selectedRange.getBoundingClientRect()
-    blocks.push({ text: selectedText, author: null, profile: null, rect: { x: r.left, y: r.top, w: r.width, h: r.height }, nameRect: null, pictures: [], selected: true })
+    blocks.push({ text: selectedText, author: null, rect: { x: r.left, y: r.top, w: r.width, h: r.height }, nameRect: null, pictures: [], selected: true })
   }
   return {
     url: location.href,

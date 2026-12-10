@@ -2,5 +2,6 @@ body { width: 360px; }
 .popup { padding: 16px 18px; background: var(--paper); }
 .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .brand-row h1 { font-size: 22px; margin: 0; }
-.popup > button.primary { width: 100%; padding: 11px; font-size: 16px; margin: 6px 0; }
+.capture-actions { display: grid; gap: 8px; margin-block: 10px; }
+.capture-actions button { min-height: 44px; }
 #status { font-weight: 600; }

@@ -1,5 +1,5 @@
 {
- "version": "2026.12-1",
+ "version": "2026.12-2",
  "note": "Development word lists for on-device suggestions. Each entry is [regular expression, weight 0-1]. Weights are hand-set, not learned, and the scores are not calibrated. Text is lower-cased, NFC-normalised, Bangla digits become 0-9 and zero-width joiners are removed before matching.",
  "rules": {
   "threats": [
@@ -519,6 +519,7 @@
    "\\b(bkash|bikash|nagad|rocket no)\\b",
    "\\b(taka|tk) ?(de|dao|pathao|lagbe|chai)\\b",
    "\\b[0-9][0-9,]* ?(taka|tk|bdt)\\b",
+   "\\b(send|pay|give|transfer) (me )?(tk|bdt) ?[0-9][0-9,]*\\b",
    "\\b(send|pay|give) (me )?(money|cash|the money)\\b",
    "\\bpay (me|up|now)\\b",
    "\\$ ?[0-9]+"
@@ -536,6 +537,7 @@
    "(সবাইকে|পরিবারকে|বাবা-?মাকে|আব্বু-?আম্মুকে) ?(পাঠা|দেখা|দিয়ে ?দে)",
    "ইন্টারনেটে ?(দে|ছাড়)",
    "\\b(leak|viral|expose|publish|upload|post)\\b",
+   "\\bshare (your|the|this) (private|intimate) (pic|picture|photo|video)s?\\b",
    "\\b(chere|chaira|chhoriye) ?di(bo|mu)\\b",
    "\\bsend (it |them )?to (your )?(family|parents|friends|everyone|husband)\\b"
   ],

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { caseActions } from './api'
+import { caseActions, publicApi, type LegalReference } from './api'
 import { abuseTypes, captureText } from './captureLocales'
 import { claimCapture, takeTransferId, type CaptureMessage, type Claimed } from './captureHandoff'
 import { Form } from './Feedback'
@@ -17,6 +17,7 @@ export default function CaptureImport({ lang }: { lang: Lang }) {
   const [busy, setBusy] = useState(false)
   const [uploadError, setUploadError] = useState<unknown>(null)
   const [sealed, setSealed] = useState<{ sha256: string; duplicate: boolean } | null>(null)
+  const [references, setReferences] = useState<LegalReference[] | 'unavailable' | null>(null)
 
   useEffect(() => {
     const id = takeTransferId()
@@ -29,10 +30,23 @@ export default function CaptureImport({ lang }: { lang: Lang }) {
   const preview = useMemo(() => claimed ? URL.createObjectURL(new Blob([claimed.bytes as BlobPart], { type: 'image/png' })) : null, [claimed])
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
 
+  const details = claimed?.details
+  const categories = [...new Set(details?.messages.flatMap(m => m.labels?.map(label => label.label) ?? []) ?? [])]
+    .filter(id => Object.hasOwn(abuseTypes, id))
+  const hasCategories = categories.length > 0
+  useEffect(() => {
+    if (!hasCategories) return
+    const controller = new AbortController()
+    publicApi.legalReferences(controller.signal)
+      .then(({ items }) => { if (!controller.signal.aborted) setReferences(items) })
+      .catch(() => { if (!controller.signal.aborted) setReferences('unavailable') })
+    return () => controller.abort()
+  }, [hasCategories])
+
   const typeName = (id: string) => abuseTypes[id]?.[lang === 'bn' ? 0 : 1] ?? id
   const message = (m: CaptureMessage, withLabels: boolean) => <li key={`${m.position}-${m.text.slice(0, 20)}`}>
     <p className="capture-text">{m.text || '—'}</p>
-    <small>{t.sender}: {m.sender_hidden ? `${t.hiddenPerson} #${m.sender_hidden}` : m.sender || t.unknown}{webLink(m.profile_link) && <> · {t.profile}: <a href={webLink(m.profile_link)!} rel="noreferrer noopener" target="_blank">{webLink(m.profile_link)}</a></>}</small>
+    <small>{t.sender}: {m.sender_hidden ? `${t.hiddenPerson} #${m.sender_hidden}` : m.sender || t.unknown}</small>
     {withLabels && !!m.labels?.length && <ul className="capture-labels">{m.labels.map(l => <li key={l.label}>
       {typeName(l.label)}{l.by === 'device' && l.confidence != null ? ` ${Math.round(l.confidence * 100)}%` : ''}{l.level === 'possible' ? ` (${t.possible})` : ''}{l.by === 'victim' ? ` (${t.byYou})` : ''}
     </li>)}</ul>}
@@ -41,8 +55,8 @@ export default function CaptureImport({ lang }: { lang: Lang }) {
   if (discarded) return <section className="work-panel"><h1>{t.title}</h1><p role="status">{t.discarded}</p></section>
   if (failure) return <section className="work-panel"><h1>{t.title}</h1><p role="alert" className="error">{t[failure] || t.failed}</p></section>
   if (!claimed) return <section className="work-panel"><h1>{t.title}</h1><p role="status">{t.claiming}</p></section>
-  const details = claimed.details
   const pageUrl = webLink(details?.page_url)
+  const previewTitle = details?.capture_mode === 'area' ? t.areaPreview : t.preview
 
   return <section className="work-panel capture-import">
     <div className="panel-heading"><h1>{t.title}</h1><p>{t.lead}</p></div>
@@ -61,8 +75,26 @@ export default function CaptureImport({ lang }: { lang: Lang }) {
       <p className="warning">{t.suggestion}</p>
       {details.context.length > 0 && <><h2>{t.context}</h2><ul className="capture-messages context">{details.context.map(m => message(m, false))}</ul></>}
     </>}
-    <h2>{t.preview}</h2>
-    {preview && <img className="capture-preview" src={preview} alt={t.preview} />}
+    {hasCategories && <section aria-labelledby="capture-legal-title">
+      <h2 id="capture-legal-title">{t.legalTitle}</h2>
+      <p className="muted">{t.legalGuidance}</p>
+      {references === 'unavailable' ? <p role="status">{t.legalUnavailable}</p>
+        : references === null ? <p role="status">{t.legalLoading}</p>
+        : <ul className="capture-references">{categories.map(id => {
+          const matching = references.filter(ref => ref.category_slug === id)
+          return <li key={id}>
+            <h3>{typeName(id)}</h3>
+            {matching.length ? <ul>{matching.map(ref => <li key={ref.source_url}>
+              <a href={ref.source_url} rel="noopener noreferrer" target="_blank">
+                {lang === 'bn' ? ref.title_bn : ref.title_en}
+              </a>
+            </li>)}</ul> : <p>{t.legalNone}</p>}
+          </li>
+        })}</ul>}
+    </section>}
+
+    <h2>{previewTitle}</h2>
+    {preview && <img className="capture-preview" src={preview} alt={previewTitle} />}
 
     {sealed ? <div role="status" className={sealed.sha256 === claimed.sha256 ? 'success-note' : 'error'}>
       <p>{sealed.duplicate ? t.duplicate : sealed.sha256 === claimed.sha256 ? t.sealed : t.sealedMismatch}</p>
@@ -79,7 +111,8 @@ export default function CaptureImport({ lang }: { lang: Lang }) {
         data.set('passphrase', String(form.get('passphrase')).trim())
         data.set('approved', 'true')
         if (pageUrl) data.set('source_url', pageUrl)
-        data.set('file', new File([claimed.bytes as BlobPart], 'obhijoghub-capture.png', { type: 'image/png' }))
+        const filename = details?.capture_mode === 'area' ? 'obhijoghub-area.png' : 'obhijoghub-capture.png'
+        data.set('file', new File([claimed.bytes as BlobPart], filename, { type: 'image/png' }))
         setBusy(true); setUploadError(null)
         caseActions.upload(data)
           .then(result => setSealed({ sha256: result.sha256, duplicate: result.duplicate }))

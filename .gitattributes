@@ -1,0 +1,2 @@
+# The bundled OCR scripts are verified against their original SHA-256 hashes.
+/apps/extension/vendor/tesseract/**/*.js -text

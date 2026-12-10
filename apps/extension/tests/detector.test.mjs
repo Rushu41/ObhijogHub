@@ -81,11 +81,18 @@ test('sextortion needs a money demand and an exposure threat in the same convers
   assert.ok(a.labels.some(l => l.label === 'sextortion' && l.level === 'likely'))
   assert.ok(b.labels.some(l => l.label === 'sextortion' && l.level === 'likely'))
   has('pay 5000 taka or I will leak your video', 'sextortion', 'likely')
+  has("Send me Tk 5,000 by tonight or I'll share your private picture.", 'sextortion', 'likely')
   const separate = detector.analyseConversation([
     { id: 'a', text: 'টাকা দে', author: 'x' },
     { id: 'b', text: 'ছবি ভাইরাল করে দেব', author: 'y' },
   ])
   assert.equal(separate[0].labels.find(l => l.label === 'sextortion').level, 'possible')
+  const unknown = detector.analyseConversation([
+    { id: 'a', text: 'Send me Tk 5,000', source: 'ocr', ocrConfidence: 95 },
+    { id: 'b', text: "I'll share your private picture", source: 'ocr', ocrConfidence: 95 },
+  ])
+  assert.equal(unknown[0].labels.find(l => l.label === 'sextortion').level, 'possible')
+  assert.equal(unknown[1].labels.find(l => l.label === 'sextortion').level, 'possible')
   assert.deepEqual(one('টাকা দে'), [])
   assert.deepEqual(one('ছবি পোস্ট করো, সুন্দর লাগছে'), [])
 })

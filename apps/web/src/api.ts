@@ -22,6 +22,7 @@ export type Extraction = {
   warning: string
 }
 export type Entry = { code: string; name_en: string; name_bn: string; phone: string | null; url: string | null; source_url: string; last_verified_at: string }
+export type LegalReference = { category_slug: string; title_en: string; title_bn: string; source_url: string }
 export type WitnessEvidence = {
   evidence_id: string; filename: string; media_type: string; size: number; sha256: string
   uploader_role: string; local_sealed_at: string; timestamp_status: string; integrity_failed: boolean
@@ -183,6 +184,7 @@ export const citizenApi = {
 
 export const publicApi = {
   directory: (signal: AbortSignal) => get<Items<Entry>>('/support/directory', undefined, signal),
+  legalReferences: (signal: AbortSignal) => get<Items<LegalReference>>('/support/legal-references', undefined, signal),
   invitation: (token: string) => post<Invite>('/witness/invitation', { token }),
   statement: (body: { token: string; statement: string; contact: string; contact_consent: boolean; truth_attested: boolean }) =>
     post('/witness/statement', body),

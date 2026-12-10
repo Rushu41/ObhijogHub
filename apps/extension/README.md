@@ -16,7 +16,10 @@ No build step and no `npm install` are needed. `package.json` exists only so Nod
 ## Use
 
 1. On the page with the abuse, optionally select the abusive message.
-2. Click the toolbar button (or press **Alt+Shift+O**), then **Capture this page**.
+2. Click the toolbar button (or press **Alt+Shift+O**). Choose **Capture an area** to select
+   messages directly on the page, or **Capture visible tab** for the full visible page.
+   With a keyboard, move with the arrow keys and use **Enter** to set each corner. **Esc** cancels.
+   An area capture uses local OCR on the selected image.
 3. A review tab opens. It shows what was found and lets the victim:
    - confirm, correct, remove or add messages and abuse types;
    - choose 3–5 messages of context around each one;
@@ -26,11 +29,15 @@ No build step and no `npm install` are needed. `package.json` exists only so Nod
    - mark a message by drawing a box, which is then read with OCR.
 4. **Prepare the evidence** builds one PNG file: the blurred screenshot with the chosen text and page
    details stored inside it. The screen shows its SHA-256 hash.
-5. After ticking the approval box, the victim can **open ObhijogHub to add it to the case**. The web app
-   asks for the complaint ID and passphrase, then seals the file; the server's hash matches the one shown
-   in step 4. They can also **save a copy** and upload it by hand.
+5. After ticking the approval box, the victim can **open ObhijogHub to add it to the case**.
+   The web review shows the kept messages, their suggested types and matching Bangladesh legal
+   references. Enter the complaint ID and passphrase and confirm to seal the file. The server's
+   hash matches the one shown in step 4. They can also **save a copy** and upload it by hand.
 
-To try it against a local web app, pick **Local test site** and enter, for example, `http://localhost:5173`.
+Unpacked installs select **Local test site** with `http://localhost:5173` prefilled.
+You can enter a different local origin or choose **ObhijogHub website** for the hosted app.
+After seeding categories, run `python scripts/seed_demo_legal_rules.py` from the project root to
+load example references into a local development database.
 
 ## Files
 
@@ -41,6 +48,7 @@ To try it against a local web app, pick **Local test site** and enter, for examp
 | `popup.*` | The small window behind the toolbar button. |
 | `review.*` | The review, blur, approval and send screen. |
 | `lib/page-reader.js` | Reads the text that is visible on screen (injected only after the click). |
+| `lib/select-region.js` | Lets the user select an area in the incident tab before capture. |
 | `lib/detector.js`, `data/lexicon.json`, `data/labels.json` | On-device abuse suggestions for 16 types (word lists and patterns). |
 | `lib/text-model.js`, `data/text-model/` | Compressed trained classifier (640 KB, 8-bit), a second opinion next to the word lists; trained by `tools/train_text_model.py`, measured by `tools/eval_detector.mjs`. Results and limits are in `docs/browser-extension.md`. |
 | `lib/face.js`, `lib/face-worker.js`, `data/face/` | Face finder for the blur tool (BlazeFace, Apache-2.0; see `data/face/NOTICE.md`). |

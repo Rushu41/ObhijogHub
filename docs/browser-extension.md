@@ -16,8 +16,12 @@ sequenceDiagram
   participant W as Web app tab
   participant A as API
   V->>P: click toolbar button (grants activeTab for this tab only)
-  P->>S: capture(tabId)
-  S->>T: captureVisibleTab + read visible text (scripting)
+  P->>S: capture(tabId, optional area)
+  alt capture an area
+    S->>T: select an area and capture those pixels
+  else capture the visible tab
+    S->>T: captureVisibleTab + read visible text (scripting)
+  end
   S->>R: open review.html#<capture id> (data in storage.session)
   R->>R: detect abuse, OCR fallback, blur, choose context
   V->>R: prepare, check hash, approve, send
@@ -25,6 +29,8 @@ sequenceDiagram
   S->>W: open <web app>/#capture=<one-time id>
   W->>S: claim(id) via externally_connectable
   S-->>W: PNG, once, only to that tab and origin, within 10 minutes
+  W->>A: GET /support/legal-references (public catalog)
+  W->>W: match references to the kept abuse types
   V->>W: complaint ID, passphrase, second approval
   W->>A: POST /evidence/upload (approved=true)
   A-->>W: sealed SHA-256 (same as in the extension)
@@ -34,8 +40,8 @@ sequenceDiagram
 
 One PNG holds the blurred screenshot plus an uncompressed UTF-8 text chunk (`iTXt`, keyword
 `ObhijogHub-Capture`). The chunk records:
-- the page URL, title and capture time;
-- the messages the victim kept, each with its sender, visible profile link, source (page text, OCR, box or
+- the page URL, title, capture time and whether an area or the visible tab was captured;
+- the messages the victim kept, each with its visible sender label, source (page text, OCR, box or
   typed), whether the victim edited it, and its abuse types with confidence and who set each one;
 - the context messages;
 - how many areas were blurred;
@@ -50,7 +56,7 @@ seals. The web app reads the same chunk to show what will be added.
 | --- | --- | --- |
 | FR 1.2: capture the visible tab and page text only on click, using activeTab | No content scripts and no host permissions. The page is read only after the toolbar click or its shortcut. Only text visible on screen is read: no scrolling and no loading of more comments. | `package.test.mjs`; Edge end-to-end test |
 | FR 1.2: flagged message plus 3–5 messages of context | `contextFor` takes half before and half after, borrowing from the other side at the edges. The victim picks 3, 4 or 5 and can untick any. | `evidence.test.mjs`; end-to-end test (5 context messages) |
-| FR 1.2: page URL, capture time, visible abuser profile link | Stored in the file. Time is shown in Asia/Dhaka. The profile link is taken from a link inside the message (posts, photos and hashtags skipped), and the victim can correct it. | end-to-end test checks the URL and link reach the web app |
+| FR 1.2: page URL and capture time | Stored in the file. Time is shown in Asia/Dhaka. The final review identifies types and matches active Bangladesh legal references. Evidence metadata uses the source page URL. | end-to-end tests check the page URL, types and catalog links |
 | FR 1.2: OCR on the device for Bangla and English | Tesseract.js 7 with `ben+eng` (tessdata_fast), bundled. Lines far apart are kept as separate messages. | end-to-end test reads English and Bangla text drawn on a canvas |
 | FR 1.2: highlight; victim confirms, removes or adds | Red, yellow dashed and blue boxes on the picture. Messages can be kept, removed, edited, marked from the list, drawn as a box or typed; types can be removed or added. | end-to-end tests |
 | FR 1.2: say plainly when nothing is found; never invent a match | Says nothing was found and that this does not mean there is none, then offers the list, box drawing and typing. Nothing is pre-marked unless the detector or the victim marked it. | end-to-end test on a harmless chat |
@@ -61,11 +67,11 @@ seals. The web app reads the same chunk to show what will be added.
 | FR 1.3: compressed classifier on the device | Word-list detector plus a trained 8-bit logistic-regression model over hashed n-grams (`lib/text-model.js`, 640 KB), both in the review tab, no network. Trained by `tools/train_text_model.py` on two public CC BY 4.0 datasets; see *Trained text model*. | `text-model.test.mjs` (JavaScript matches the Python trainer exactly; the model never makes "likely" on its own); network checks below |
 | NFR 2.7: macro-F1 ≥ 0.80 Bangla, ≥ 0.70 Banglish; recall ≥ 0.85 for threats; version and confidence stored; per-group results | **Partly met** (held-out test set, model alone): macro-F1 **0.735 Bangla** (target 0.80, not met), **0.703 Banglish** (met), threat recall **0.88** (met). Through the whole detector, which is stricter to avoid false alarms: 0.681 / 0.672, threat recall 0.85 / 0.81. Model version and each confidence are stored in the evidence file. Results by language and by the target's gender are below. Sextortion and intimate-image cases have no labelled data, so their recall is not measured. | `model.json`; `tools/eval_detector.mjs` |
 | NFR 2.1: activeTab, scripting, storage only; no background host access | Manifest checked by a test. | `package.test.mjs` |
-| NFR 2.2: OCR on the device; no unapproved content leaves it; network test | CSP `connect-src 'self'` on all extension pages and workers. The end-to-end run records the browser's own network log (`--log-net-log`), which also sees worker requests. It finds **no** request started by the extension, and the only API call is the upload after both approvals. A control shows an extension page cannot even reach the local API. | end-to-end test "browser network log…" |
+| NFR 2.2: OCR on the device; no unapproved content leaves it; network test | CSP `connect-src 'self'` on extension pages and workers. The web app requests the public legal catalog without incident data and uploads evidence only after both approvals. | end-to-end test "browser network log…" |
 | NFR 2.3: results within 5 s | Measured from capture to results on screen (AMD Ryzen 7 7435HS laptop, 16 GB): page text 0.2–0.4 s; OCR fallback on a full 1280×900 screenshot 0.9–1.6 s. The face search starts after the results are shown and runs in a background worker (about 2.3 s), so it never delays them. | end-to-end annotations |
 | NFR 2.6: Bangla default, English; labels; keyboard; contrast ≥ 4.5:1 | Text lives in `i18n/*.json`. Every control has a label. The picture tools work by keyboard (arrows, Enter, Esc, Ctrl+Z/Y). Text colours measure 6.3:1 to 13.3:1; focus ring 4.3:1. Dates use Bangla digits in Bangla. | `package.test.mjs`; contrast calculation |
-| NFR 2.8: Chrome and Edge 120+, MV3; OCR fallback; deploys separately | `minimum_chrome_version` 120. OCR starts automatically when no page text can be read. No build step: the folder is the extension. | end-to-end tests on Google Chrome 158 and Edge 158 |
-| NFR 2.9: no scraping, no background reading, no unmasking | No background tab access. Only visible text after a click. The profile link is only the link already shown on the page. | code review; `package.test.mjs` |
+| NFR 2.8: Chrome and Edge 120+, MV3; OCR fallback; deploys separately | `minimum_chrome_version` 120. OCR starts for a selected area and when no page text can be read. Load the folder as an unpacked extension. | end-to-end tests on Chrome and Edge |
+| NFR 2.9: no scraping, no background reading, no unmasking | The extension reads just the active incident tab after a click. Area capture starts with the selected pixels. | code review and browser tests |
 
 ## Hand-off security
 
@@ -98,7 +104,7 @@ victim chooses to blur them. Source, licence and hashes: `data/face/NOTICE.md`.
   numbers (10, 13 or 17 digits); email addresses; and addresses (a house or road number, or two place
   names).
 - **Sextortion**: a money demand and an exposure threat in the same conversation, even in two messages.
-  It is "likely" when the same sender wrote both and "possible" when two different senders did.
+  Separate messages from different or unknown senders are marked "possible" and need confirmation.
 - **Extortion**: a money demand with a threat but no exposure.
 - **Child grooming**: an age question together with secrecy or a sexual request.
 
