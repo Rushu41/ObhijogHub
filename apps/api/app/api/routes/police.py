@@ -160,6 +160,7 @@ def evidence_list(
                 "id": item.id,
                 "filename": item.original_filename,
                 "sha256": item.sha256,
+                "uploader_role": item.uploader_role,
                 "derivative_available": bool(item.derivative_storage_key),
                 "forensics_available": item.media_type in FORENSIC_TYPES,
             }

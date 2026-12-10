@@ -129,8 +129,32 @@ export const directoryText = {
 }
 
 export const witnessText = {
-  bn: { title: 'সাক্ষীর বক্তব্য', intro: 'আমন্ত্রণের গোপন টোকেন লিখুন। মামলার ন্যূনতম তথ্যই দেখানো হবে।', token: 'সাক্ষী টোকেন', open: 'আমন্ত্রণ দেখুন', statement: 'আপনি নিজে কী দেখেছেন লিখুন', contact: 'আপনার ফোন বা ইমেইল (ঐচ্ছিক)', consent: 'এই মামলায় নিযুক্ত কর্মকর্তা প্রয়োজনে আমার সঙ্গে যোগাযোগ করতে পারবেন', truth: 'আমার জানা ও বিশ্বাস অনুযায়ী এই বক্তব্য সত্য ও সঠিক।', send: 'বক্তব্য জমা দিন', sent: 'আপনার বক্তব্য সংরক্ষিত হয়েছে।', busy: 'অপেক্ষা করুন…' },
-  en: { title: 'Witness statement', intro: 'Enter the private invitation token. Only minimum case context is displayed.', token: 'Witness token', open: 'Open invitation', statement: 'Describe only what you personally saw', contact: 'Your phone or email (optional)', consent: 'The officer assigned to this case may contact me if needed', truth: 'To the best of my knowledge and belief, this statement is true and accurate.', send: 'Submit statement', sent: 'Your statement has been preserved.', busy: 'Working…' },
+  bn: {
+    title: 'সাক্ষীর পোর্টাল', intro: 'আমন্ত্রণের গোপন টোকেন লিখুন। মামলার সীমিত অবস্থা দেখা যাবে এবং আপনি বক্তব্য ও প্রমাণ যোগ করতে পারবেন।',
+    token: 'সাক্ষী টোকেন', open: 'আমন্ত্রণ দেখুন', statement: 'আপনি নিজে কী দেখেছেন লিখুন',
+    contact: 'আপনার ফোন বা ইমেইল (ঐচ্ছিক)', consent: 'এই মামলায় নিযুক্ত কর্মকর্তা প্রয়োজনে আমার সঙ্গে যোগাযোগ করতে পারবেন',
+    truth: 'আমার জানা ও বিশ্বাস অনুযায়ী এই বক্তব্য সত্য ও সঠিক।', send: 'বক্তব্য জমা দিন', sent: 'আপনার বক্তব্য সংরক্ষিত হয়েছে।',
+    busy: 'অপেক্ষা করুন…', caseStatus: 'মামলার বর্তমান অবস্থা', updatedAt: 'সর্বশেষ হালনাগাদ',
+    limitedNotice: 'সাক্ষীর জন্য শুধু মামলার সীমিত অবস্থা দেখানো হয়। অভিযোগকারীর পরিচয় বা অভ্যন্তরীণ নোট এখানে দেখানো হয় না।',
+    refreshStatus: 'অবস্থা হালনাগাদ করুন', evidenceTitle: 'সাক্ষীর প্রমাণ যোগ করুন',
+    evidenceIntro: 'আপনি যে স্ক্রিনশট, PDF বা অডিও নিজে দেখেছেন তা অনুমোদন করে সিল করতে পারেন। শুধু আপনার জমা দেওয়া ফাইলই এখানে দেখা যাবে।',
+    chooseEvidence: 'প্রমাণের ফাইল বাছুন', approveEvidence: 'আমি এই ফাইলটি যাচাই করেছি এবং সাক্ষী হিসেবে সিল করতে অনুমোদন দিচ্ছি।',
+    uploadEvidence: 'অনুমোদিত প্রমাণ সিল করুন', sealedEvidence: 'সাক্ষীর প্রমাণ সিল হয়েছে।',
+    noEvidence: 'আপনি এখনো কোনো প্রমাণ ফাইল যোগ করেননি।', closedNoUpload: 'মামলাটি বন্ধ থাকায় নতুন প্রমাণ যোগ করা যাবে না।',
+  },
+  en: {
+    title: 'Witness portal', intro: 'Enter the private invitation token to view limited case status and add your statement or evidence.',
+    token: 'Witness token', open: 'Open invitation', statement: 'Describe only what you personally saw',
+    contact: 'Your phone or email (optional)', consent: 'The officer assigned to this case may contact me if needed',
+    truth: 'To the best of my knowledge and belief, this statement is true and accurate.', send: 'Submit statement', sent: 'Your statement has been preserved.',
+    busy: 'Working…', caseStatus: 'Current case status', updatedAt: 'Last updated',
+    limitedNotice: 'Only limited case status is shown to witnesses. Victim identity and internal staff notes are never exposed here.',
+    refreshStatus: 'Refresh status', evidenceTitle: 'Add witness evidence',
+    evidenceIntro: 'Approve and seal screenshots, PDFs, or audio you personally preserved. Only files you uploaded under this token appear here.',
+    chooseEvidence: 'Choose evidence file', approveEvidence: 'I have checked this file and approve sealing it as witness evidence.',
+    uploadEvidence: 'Seal approved evidence', sealedEvidence: 'Witness evidence has been sealed.',
+    noEvidence: 'You have not added any evidence files yet.', closedNoUpload: 'This case is closed and cannot accept new witness evidence.',
+  },
 }
 
 export const exposureText = {
@@ -416,8 +440,12 @@ export const ui = {
 export function statusLabel(value: string, lang: Lang) {
   const statuses: Record<string, string> = {
     Submitted: 'জমা হয়েছে', Received: 'গৃহীত', 'Under Review': 'পর্যালোচনাধীন', 'In Review': 'পর্যালোচনাধীন',
-    Reviewed: 'পর্যালোচিত', 'Draft ready': 'খসড়া প্রস্তুত', Closed: 'বন্ধ', Escalated: 'উচ্চতর পর্যায়ে', Reopened: 'পুনরায় খোলা', Low: 'কম', Medium: 'মাঝারি', High: 'উচ্চ', Critical: 'অতি জরুরি',
-    victim: 'প্রতিবেদনকারী', reviewer: 'পর্যালোচক', administrator: 'প্রশাসক',
+    Reviewed: 'পর্যালোচিত', 'Draft ready': 'খসড়া প্রস্তুত', 'Sent to unit': 'ইউনিটে পাঠানো হয়েছে',
+    Claimed: 'দায়িত্ব গৃহীত', 'Investigation started': 'তদন্ত শুরু হয়েছে',
+    'Platform request sent': 'প্ল্যাটফর্মে অনুরোধ পাঠানো হয়েছে', 'Action taken': 'ব্যবস্থা নেওয়া হয়েছে',
+    Closed: 'বন্ধ', Escalated: 'উচ্চতর পর্যায়ে', Reopened: 'পুনরায় খোলা',
+    Low: 'কম', Medium: 'মাঝারি', High: 'উচ্চ', Critical: 'অতি জরুরি',
+    victim: 'প্রতিবেদনকারী', witness: 'সাক্ষী', reviewer: 'পর্যালোচক', administrator: 'প্রশাসক',
   }
   if (Object.hasOwn(statuses, value)) return lang === 'bn' ? statuses[value] : value
   const key = value === 'expired' ? 'expiredStatus' : value.toLowerCase()

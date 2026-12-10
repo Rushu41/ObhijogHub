@@ -6,8 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.security import decrypt_identity, encrypt_identity, token, token_hash, utcnow
-from app.models import Case, CitizenUser, WitnessInvite
+from app.models import Case, CaseEvent, CitizenUser, Evidence, WitnessInvite
 from app.services.audit import append_audit
+from app.services.evidence_adapters import TIMESTAMP_LOCAL_ONLY
 
 
 def invite(
@@ -62,9 +63,55 @@ def effective_status(row: WitnessInvite) -> str:
 
 def by_token(db: Session, raw: str) -> WitnessInvite | None:
     row = db.scalar(select(WitnessInvite).where(WitnessInvite.token_hash == token_hash(raw)))
-    if not row or row.status == "cancelled" or is_expired(row):
+    if not row or row.status == "cancelled":
+        return None
+    if row.status == "invited" and is_expired(row):
         return None
     return row
+
+
+def limited_case_status(db: Session, case: Case | None) -> dict:
+    """Minimum ongoing status for a linked witness: fixed status wording and update time only."""
+    if not case:
+        return {"case_status": None, "case_updated_at": None}
+    latest = db.scalar(
+        select(CaseEvent.created_at)
+        .where(CaseEvent.case_id == case.id)
+        .order_by(CaseEvent.created_at.desc())
+        .limit(1)
+    )
+    return {
+        "case_status": case.status,
+        "case_updated_at": latest or case.created_at,
+    }
+
+
+def witness_evidence_item(row: Evidence) -> dict:
+    return {
+        "evidence_id": row.id,
+        "filename": row.original_filename,
+        "media_type": row.media_type,
+        "size": row.size,
+        "sha256": row.sha256,
+        "uploader_role": row.uploader_role,
+        "local_sealed_at": row.local_sealed_at,
+        "timestamp_status": (
+            "RFC 3161 token recorded"
+            if row.trusted_timestamp_reference
+            else TIMESTAMP_LOCAL_ONLY
+        ),
+        "integrity_failed": row.integrity_failed,
+    }
+
+
+def witness_evidence_list(db: Session, row: WitnessInvite) -> list[dict]:
+    """Only evidence sealed under this witness invitation — never victim or other witness files."""
+    items = db.scalars(
+        select(Evidence)
+        .where(Evidence.case_id == row.case_id, Evidence.witness_invite_id == row.id)
+        .order_by(Evidence.local_sealed_at)
+    ).all()
+    return [witness_evidence_item(item) for item in items]
 
 
 def submit(

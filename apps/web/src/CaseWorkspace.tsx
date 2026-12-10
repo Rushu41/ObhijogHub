@@ -15,6 +15,7 @@ type Props = {
   status: string
   onCaseChanged: () => Promise<void>
   citizenToken: string | null
+  onOpenCaptureStudio?: () => void
 }
 
 function IdentityUpgrade({ lang, credentials, privacyLevel, onCaseChanged }: Props) {
@@ -94,7 +95,7 @@ export default function CaseWorkspace(props: Props) {
     </nav>
     <Notifications {...{ lang, credentials }} />
     <Messages {...{ lang, credentials }} />
-    <CaseEvidence {...{ lang, credentials }} />
+    <CaseEvidence {...{ lang, credentials }} onOpenCaptureStudio={props.onOpenCaptureStudio} />
     <WitnessInvitations key={citizenToken ?? 'guest'} {...{ lang, credentials, closed }} token={citizenToken} />
     {(closed || severity !== 'Critical') && <section className="workspace-section">
       <h3>{closed ? t.reopen : t.raiseSeverity}</h3>

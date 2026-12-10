@@ -34,6 +34,7 @@ def metadata(row: Evidence):
         "media_type": row.media_type,
         "size": row.size,
         "sha256": row.sha256,
+        "uploader_role": row.uploader_role,
         "local_sealed_at": row.local_sealed_at,
         "trusted_timestamp": row.trusted_timestamp_reference,
         "timestamp_status": (

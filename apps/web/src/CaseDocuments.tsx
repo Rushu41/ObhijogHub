@@ -1,17 +1,18 @@
 import { caseActions, caseData, forensicsApi, type Credentials } from './api'
+import { studioText } from './captureStudioLocales'
 import { ForensicsPanel } from './EvidenceForensics'
-import { ui, workspaceText, type Lang } from './locales'
+import { statusLabel, ui, workspaceText, type Lang } from './locales'
 import { Form, Resource, useAction } from './Feedback'
 
 type Props = { lang: Lang; credentials: Credentials }
 
-export function CaseEvidence({ lang, credentials }: Props) {
+export function CaseEvidence({ lang, credentials, onOpenCaptureStudio }: Props & { onOpenCaptureStudio?: () => void }) {
   const t = workspaceText[lang]
   const action = useAction(lang)
   return <section className="workspace-section"><h3 id="case-evidence" tabIndex={-1}>{t.evidence}</h3>
     <Resource lang={lang} version={action.version} load={s => caseData.evidence(credentials, s)}>
       {({ items }) => items.length ? <ul className="evidence-list">{items.map(item => <li key={item.evidence_id}>
-        <strong>{item.filename}</strong><small>SHA-256 {item.sha256}</small><small>{t.localTime} · {ui[lang].scan}</small>
+        <strong>{item.filename}</strong>{item.uploader_role && <span className="status-chip">{statusLabel(item.uploader_role, lang)}</span>}<small>SHA-256 {item.sha256}</small><small>{t.localTime} · {ui[lang].scan}</small>
         {item.integrity_failed ? <p className="error">{ui[lang].integrity}</p> :
           <button className="secondary" disabled={action.busy} onClick={() => void action.run(async () => {
             await caseActions.download(credentials, item)
@@ -41,7 +42,9 @@ export function CaseEvidence({ lang, credentials }: Props) {
       <input id="source-url" name="source_url" type="url" />
       <label className="check"><input name="approved" type="checkbox" value="true" required /><span>{t.approve}</span></label>
       <button className="secondary" disabled={action.busy}>{t.upload}</button>
-    </Form>{action.feedback}
+    </Form>
+    {onOpenCaptureStudio && <p className="studio-cta"><button type="button" className="text-button" onClick={onOpenCaptureStudio}>{studioText[lang].openStudioCta} ↗</button></p>}
+    {action.feedback}
   </section>
 }
 
